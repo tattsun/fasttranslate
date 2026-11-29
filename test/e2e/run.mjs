@@ -7,7 +7,8 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { MOCK_KEY, startServer } from './server.mjs';
 
-const CHROME = process.env.CHROMIUM || '/opt/ms-playwright/chromium-1255/chrome-linux64/chrome';
+// A Chromium binary given explicitly, else Playwright's own full Chromium (`npx playwright-core install chromium`).
+const CHROME = process.env.CHROMIUM;
 const EXT = path.resolve('dist-test');
 const ART = path.resolve('test/e2e/artifacts');
 const ORIGIN = 'http://127.0.0.1:8787';
@@ -15,8 +16,10 @@ await mkdir(ART, { recursive: true });
 
 const { server, stats } = await startServer();
 const ctx = await chromium.launchPersistentContext('', {
-  executablePath: CHROME,
+  // Extensions need full Chromium in new-headless mode (not the headless shell).
+  ...(CHROME ? { executablePath: CHROME } : { channel: 'chromium' }),
   headless: true,
+  env: { ...process.env, LANGUAGE: 'ja' },
   args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--lang=ja'],
   locale: 'ja-JP',
   viewport: { width: 1000, height: 760 },

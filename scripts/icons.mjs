@@ -1,5 +1,5 @@
 // Render static/icons/icon-{16,32,48,128}.png from an inline SVG using Chromium.
-//   CHROMIUM=/path/to/chrome node scripts/icons.mjs
+//   node scripts/icons.mjs   (CHROMIUM=/path/to/chrome to use a specific binary)
 import { chromium } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 
@@ -17,7 +17,7 @@ const SVG = `
   <path d="M84 22 L58 70 h18 l-8 36 l30 -50 h-19 z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
 </svg>`;
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/ms-playwright/chromium-1255/chrome-linux64/chrome' });
+const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 const page = await browser.newPage();
 await mkdir('static/icons', { recursive: true });
 for (const size of [16, 32, 48, 128]) {

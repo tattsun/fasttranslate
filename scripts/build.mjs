@@ -14,6 +14,9 @@ const test = args.has('--test') || !!mock;
 const dev = args.has('--dev') || test;
 const outdir = test ? 'dist-test' : 'dist';
 const pkg = JSON.parse(await readFile('package.json', 'utf8'));
+// CI sets FT_VERSION from the release tag (v1.2.3 -> 1.2.3).
+const version = process.env.FT_VERSION || pkg.version;
+if (!/^\d+(\.\d+){0,3}$/.test(version)) throw new Error(`Invalid extension version "${version}" (expected 1-4 dot-separated integers)`);
 
 await rm(outdir, { recursive: true, force: true });
 await mkdir(outdir, { recursive: true });
@@ -72,7 +75,7 @@ const manifest = {
   name: '__MSG_extName__',
   short_name: 'FastTranslate',
   description: '__MSG_extDesc__',
-  version: pkg.version,
+  version,
   default_locale: 'en',
   minimum_chrome_version: '120',
   icons: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png', 48: 'icons/icon-48.png', 128: 'icons/icon-128.png' },
@@ -109,4 +112,4 @@ const manifest = {
   externally_connectable: { ids: [], matches: [] },
 };
 await writeFile(`${outdir}/manifest.json`, JSON.stringify(manifest, null, 2));
-console.log(`built ${outdir}/ (v${pkg.version}${test ? ', test build' : ''}${mock ? `, mock API at ${mock}` : ''})`);
+console.log(`built ${outdir}/ (v${version}${test ? ', test build' : ''}${mock ? `, mock API at ${mock}` : ''})`);

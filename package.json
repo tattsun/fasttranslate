@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:e2e": "node scripts/build.mjs --mock && node test/e2e/run.mjs",
     "icons": "node scripts/icons.mjs",
-    "package": "node scripts/build.mjs && cd dist && zip -qr ../fasttranslate.zip .",
+    "package": "node scripts/build.mjs && node scripts/package.mjs",
     "test:real": "node scripts/build.mjs --test && node test/e2e/real.mjs"
   },
   "license": "MIT",
@@ -27,5 +27,8 @@
     "vitest": "5.1.2"
   },
   "private": true,
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  }
 }

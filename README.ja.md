@@ -1,0 +1,47 @@
+# FastTranslate
+
+[English](README.md)
+
+自分の API キーで使う、高速・安全な Chrome 用リアルタイム翻訳。
+
+**Claude**・**OpenAI**・**OpenAI 互換 API**（Ollama・LM Studio・OpenRouter など）に対応しています。
+
+## インストール
+
+1. [Releases](../../releases) から `fasttranslate-<version>.zip` をダウンロードして展開します
+   （自分でビルドする場合は `npm ci && npm run build` → `dist/`）。
+2. `chrome://extensions` で **デベロッパーモード** をオンにし、**パッケージ化されていない拡張機能を読み込む** でそのフォルダを選びます。
+3. 拡張機能の設定で API キー（またはローカル LLM の URL）を登録し、**テスト** を押します。
+
+## 使い方
+
+- **Alt+A** — ページを翻訳 / 原文に戻す
+- **Alt+S** — 選択したテキストを翻訳
+- ツールバーのポップアップで、言語・エンジン・表示（置き換え / 併記）を切り替えられます。
+
+## エンジン
+
+| エンジン | 既定モデル |
+| --- | --- |
+| Claude | `claude-haiku-5-5` |
+| OpenAI | `gpt-6-luna` |
+| OpenAI 互換 / ローカル | 任意（例: Ollama `http://localhost:11434/v1`） |
+
+Ollama は `OLLAMA_ORIGINS='chrome-extension://*' ollama serve` で起動してください。
+
+## セキュリティ
+
+- API キーは端末内で暗号化して保存します。送信先は選んだプロバイダだけです。
+- 送るのは翻訳するページの表示中のテキストだけです（URL・Cookie・利用統計は送りません）。
+- 入力欄・コード・編集可能な領域は読み取りません。翻訳はプレーンテキストとして挿入します。
+
+## 開発
+
+```bash
+npm ci
+npm test            # ユニットテスト
+npm run test:e2e    # Chromium に拡張を読み込み、モック API で E2E
+npm run build       # → dist/
+```
+
+リリース: `v1.2.3` のようなタグを push すると、CI がテスト・zip 化・GitHub Release 作成まで行います。
