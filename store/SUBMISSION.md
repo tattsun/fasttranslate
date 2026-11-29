@@ -173,20 +173,17 @@ https://github.com/tattsun/fasttranslate/blob/main/PRIVACY.md
 
 ## 5. Test instructions
 
-`<TEST_API_KEY>` をテスト用のキーに置き換えて貼ります。
+この欄は **500 文字まで**です。`<TEST_API_KEY>` をキーに置き換えると約 480 文字になります（キーが 110 文字の場合）。
 
 ```text
-FastTranslate works with the user's own AI provider key. A test key with a small budget is provided below.
+BYOK translator. Test Anthropic key (low budget):
+<TEST_API_KEY>
 
-Anthropic API key: <TEST_API_KEY>
-
-1. Right-click the toolbar icon > Options. Under "Anthropic (Claude)", paste the key, click Save, then click Test — a sample translation appears.
-2. Open any English article (for example https://en.wikipedia.org/wiki/Translation).
-3. Click the toolbar icon, choose a target language (e.g. Japanese or Spanish), and click "Translate this page" (or press Alt+A). The page text is replaced with the translation as it streams in; links and formatting are kept. Click "Show original" (or Alt+A) to restore the page.
-4. Select some text and press Alt+S (or right-click > Translate "…") to translate only the selection in a popup.
-5. Optional: switch the display to "Bilingual" in the popup to show the translation under the original text.
-
-No account or sign-in is required.
+1. Right-click toolbar icon > Options > Anthropic: paste key, Save, Test.
+2. Open an English page, e.g. en.wikipedia.org/wiki/Translation
+3. Toolbar icon > pick language > "Translate this page" (Alt+A). "Show original" restores.
+4. Select text, press Alt+S (or right-click) for a popup translation.
+No sign-in needed.
 ```
 
 ## 6. Submit for review
