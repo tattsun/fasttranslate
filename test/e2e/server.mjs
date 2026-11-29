@@ -16,7 +16,11 @@ function fakeTranslate(t, attempt) {
   return `JA(${t})`;
 }
 
-export function startServer({ port = 8787 } = {}) {
+/**
+ * @param {{ port?: number, dictionary?: { page?: Record<string,string>, selection?: Record<string,string> } }} [opts]
+ *   dictionary: canned translations returned instead of the JA(...) placeholder (store screenshots).
+ */
+export function startServer({ port = 8787, dictionary = {} } = {}) {
   const stats = { anthropic: [], openai: [], compat: [], seen: new Map() };
 
   const server = createServer(async (req, res) => {
@@ -77,11 +81,11 @@ export function startServer({ port = 8787 } = {}) {
         .map(({ i, t }) => {
           const n = (stats.seen.get(t) ?? 0) + 1;
           stats.seen.set(t, n);
-          return JSON.stringify({ i, t: fakeTranslate(t, n) });
+          return JSON.stringify({ i, t: dictionary.page?.[t] ?? fakeTranslate(t, n) });
         })
         .join('\n');
     } else {
-      out = `JA(${user})`;
+      out = dictionary.selection?.[user.replace(/\s+/g, ' ').trim()] ?? `JA(${user})`;
     }
     const pieces = out.match(/[\s\S]{1,12}/g) ?? [];
 

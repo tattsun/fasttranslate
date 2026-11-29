@@ -139,12 +139,12 @@ export const MESSAGES = {
   changeShortcuts: { en: 'Change shortcuts', ja: 'ショートカットを変更' },
   opt_about: { en: 'What is sent where', ja: '送信される情報' },
   about1: {
-    en: 'Only visible text of pages you choose to translate is sent — directly from your browser to the provider you selected. No URLs, no cookies, no third-party servers, no telemetry.',
-    ja: '翻訳を選んだページの「表示中の本文テキスト」だけを、ブラウザから選択したAPIへ直接送信します。URL・Cookie・第三者サーバー・利用統計の送信はありません。',
+    en: 'Only the visible text of pages you translate (or text you select) is sent — directly from your browser to the provider you selected. No URLs, no cookies, no third-party servers, no telemetry.',
+    ja: '翻訳するページの表示中のテキスト（または選択したテキスト）だけを、ブラウザから選択したAPIへ直接送信します。URL・Cookie・第三者サーバー・利用統計の送信はありません。',
   },
   about2: {
-    en: 'Password fields, inputs, editable areas, code blocks and elements marked translate="no" are never read.',
-    ja: 'パスワード欄・入力欄・編集可能な領域・コード・translate="no" の要素は読み取りません。',
+    en: 'Page translation skips password fields, inputs, editable areas, code blocks and elements marked translate="no".',
+    ja: 'ページ翻訳では、パスワード欄・入力欄・編集可能な領域・コード・translate="no" の要素を対象外にします。',
   },
   about3: {
     en: 'OpenAI requests are sent with store: false. With a local LLM nothing leaves your machine. Translations are inserted as plain text only, never as HTML.',

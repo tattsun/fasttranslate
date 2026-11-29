@@ -1,0 +1,36 @@
+{
+  "page": {
+    "<g0>Home</g0><g1>Articles</g1><g2>Newsletter</g2><g3>About</g3>": "<g0>ホーム</g0><g1>記事</g1><g2>ニュースレター</g2><g3>概要</g3>",
+    "Why your web app feels slow (and what to do about it)": "Webアプリが遅く感じる理由と、その対処法",
+    "Published on <g0>March 3</g0> · 9 min read · Filed under <g1>Performance</g1>": "<g0>3月3日</g0>公開 · 9分で読めます · カテゴリ：<g1>パフォーマンス</g1>",
+    "Most performance problems are not caused by slow servers. They come from the browser doing far more work than it needs to: downloading scripts nobody uses, recalculating layout dozens of times per frame, and painting pixels that are never seen. The good news is that <g0>you can fix most of them in an afternoon</g0>.": "パフォーマンスの問題の多くは、遅いサーバーが原因ではありません。誰も使わないスクリプトのダウンロード、1フレームに何十回ものレイアウト再計算、誰の目にも触れないピクセルの描画など、ブラウザが必要以上の仕事をしていることが原因です。良いニュースは、<g0>そのほとんどは午後のうちに直せる</g0>ということです。",
+    "Before changing any code, measure. Open the <g0>DevTools Performance panel</g0>, record a page load, and look for long tasks — anything over 50 milliseconds blocks the main thread and makes the page feel sluggish.": "コードを変える前に、まず計測しましょう。<g0>DevTools の Performance パネル</g0>を開いてページの読み込みを記録し、長いタスクを探します。50ミリ秒を超えるものはメインスレッドをブロックし、ページの動作を重く感じさせます。",
+    "1. Ship less JavaScript": "1. 配信する JavaScript を減らす",
+    "Every kilobyte of JavaScript has to be downloaded, parsed and executed. Use <x0/> to split rarely used features into separate chunks, and check your bundle with a visualizer. You will almost always find a date library or an icon pack that weighs more than your entire application.": "JavaScript は1キロバイトごとにダウンロード、パース、実行が必要です。<x0/> を使ってあまり使われない機能を別のチャンクに分け、ビジュアライザーでバンドルを確認しましょう。ほぼ確実に、アプリ全体より重い日付ライブラリやアイコンパックが見つかります。",
+    "“The fastest code is the code you never send.”": "「最速のコードとは、送らずに済んだコードである。」",
+    "2. Avoid layout thrashing": "2. レイアウトスラッシングを避ける",
+    "Reading a layout property such as <x0/> right after writing a style forces the browser to recalculate layout immediately. Do this in a loop and the page grinds to a halt. Batch your reads first, then your writes, or let <g1>requestAnimationFrame</g1> schedule the work for you.": "スタイルを書き込んだ直後に <x0/> のようなレイアウトプロパティを読むと、ブラウザはその場でレイアウトを再計算せざるを得ません。これをループで行うと、ページは止まったように重くなります。読み取りをまとめてから書き込むか、<g1>requestAnimationFrame</g1> に処理のスケジュールを任せましょう。",
+    "3. Make images behave": "3. 画像を行儀よくさせる",
+    "Always set <x0/> and <x1/> so the layout does not jump while images load.": "画像の読み込み中にレイアウトがずれないよう、必ず <x0/> と <x1/> を指定しましょう。",
+    "Use modern formats like AVIF or WebP, which are often half the size of a JPEG.": "AVIF や WebP などのモダンな形式を使いましょう。JPEG の半分ほどのサイズになることもよくあります。",
+    "Add <x0/> to images below the fold.": "スクロールしないと見えない画像には <x0/> を付けましょう。",
+    "Metric": "指標",
+    "Good": "良好",
+    "Needs work": "要改善",
+    "Largest Contentful Paint": "Largest Contentful Paint（LCP）",
+    "under 2.5 s": "2.5秒未満",
+    "over 4 s": "4秒超",
+    "Interaction to Next Paint": "Interaction to Next Paint（INP）",
+    "under 200 ms": "200ミリ秒未満",
+    "over 500 ms": "500ミリ秒超",
+    "4. Cache aggressively": "4. 積極的にキャッシュする",
+    "Static assets with a content hash in their file name can be cached for a year. Your HTML, on the other hand, should be revalidated on every visit so that users always get the latest version. A service worker can make repeat visits feel instant, but only add one once the basics are in place.": "ファイル名にコンテンツハッシュを含む静的アセットは、1年間キャッシュできます。一方 HTML は、常に最新版が届くよう毎回再検証すべきです。Service Worker を使えば再訪問を一瞬にできますが、追加するのは基本を押さえてからにしましょう。",
+    "5. Keep an eye on third parties": "5. サードパーティに目を光らせる",
+    "Analytics, chat widgets and A/B testing tools are frequent offenders. Load them after the page becomes interactive, and question whether each one still earns its place. Removing a single tag manager script has saved some teams more than a second of load time.": "アクセス解析、チャットウィジェット、A/B テストツールはよくある原因です。ページが操作可能になってから読み込み、それぞれが本当に必要か見直しましょう。タグマネージャーのスクリプトを1つ外しただけで、読み込みが1秒以上速くなったチームもあります。",
+    "Performance is a feature. Users notice when an app responds instantly, even if they cannot explain why — and they definitely notice when it does not.": "パフォーマンスは機能のひとつです。アプリが即座に反応すれば、ユーザーは理由を説明できなくても気づきます。反応しなければ、なおさら確実に気づきます。",
+    "Thanks for reading! Questions? <g0>Reply to this post</g0> or find me on social media.": "お読みいただきありがとうございます！ご質問は<g0>この記事に返信</g0>するか、SNS でどうぞ。"
+  },
+  "selection": {
+    "Before changing any code, measure. Open the DevTools Performance panel, record a page load, and look for long tasks — anything over 50 milliseconds blocks the main thread and makes the page feel sluggish.": "コードを変える前に、まず計測しましょう。DevTools の Performance パネルを開いてページの読み込みを記録し、長いタスクを探します。50ミリ秒を超えるものはメインスレッドをブロックし、ページの動作を重く感じさせます。"
+  }
+}

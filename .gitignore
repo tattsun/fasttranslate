@@ -3,3 +3,4 @@ dist/
 dist-test/
 test/e2e/artifacts/
 *.zip
+store/.fonts/
