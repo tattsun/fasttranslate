@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Why your web app feels slow</title>
+    <style>
+      body { font: 17px/1.7 Georgia, 'Times New Roman', serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #1f2937; }
+      header nav { display: flex; gap: 18px; font: 14px system-ui, sans-serif; margin-bottom: 28px; }
+      h1 { font: 700 34px/1.2 system-ui, sans-serif; letter-spacing: -0.02em; }
+      h2 { font: 700 22px/1.3 system-ui, sans-serif; margin-top: 36px; }
+      .meta { color: #6b7280; font: 14px system-ui, sans-serif; }
+      code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 0.88em; }
+      pre { background: #111827; color: #e5e7eb; padding: 14px 16px; border-radius: 8px; overflow: auto; font-size: 14px; }
+      blockquote { border-left: 3px solid #6366f1; margin: 20px 0; padding: 4px 16px; color: #374151; font-style: italic; }
+      table { border-collapse: collapse; width: 100%; font: 15px system-ui, sans-serif; }
+      td, th { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav><a href="#">Home</a><a href="#">Articles</a><a href="#">Newsletter</a><a href="#">About</a></nav>
+    </header>
+    <article>
+      <h1>Why your web app feels slow (and what to do about it)</h1>
+      <p class="meta">Published on <time>March 3</time> · 9 min read · Filed under <a href="#">Performance</a></p>
+      <p>
+        Most performance problems are not caused by slow servers. They come from the browser doing far more work than it
+        needs to: downloading scripts nobody uses, recalculating layout dozens of times per frame, and painting pixels
+        that are never seen. The good news is that <strong>you can fix most of them in an afternoon</strong>.
+      </p>
+      <p>
+        Before changing any code, measure. Open the <a href="https://developer.chrome.com/docs/devtools">DevTools Performance panel</a>,
+        record a page load, and look for long tasks — anything over 50&nbsp;milliseconds blocks the main thread and makes
+        the page feel sluggish.
+      </p>
+      <h2>1. Ship less JavaScript</h2>
+      <p>
+        Every kilobyte of JavaScript has to be downloaded, parsed and executed. Use <code>import()</code> to split rarely used
+        features into separate chunks, and check your bundle with a visualizer. You will almost always find a date library
+        or an icon pack that weighs more than your entire application.
+      </p>
+      <blockquote>“The fastest code is the code you never send.”</blockquote>
+      <h2>2. Avoid layout thrashing</h2>
+      <p>
+        Reading a layout property such as <code>offsetHeight</code> right after writing a style forces the browser to
+        recalculate layout immediately. Do this in a loop and the page grinds to a halt. Batch your reads first, then your
+        writes, or let <em>requestAnimationFrame</em> schedule the work for you.
+      </p>
+      <pre>// bad: read, write, read, write…
+for (const el of items) el.style.height = el.offsetHeight + 10 + 'px';</pre>
+      <h2>3. Make images behave</h2>
+      <ul>
+        <li>Always set <code>width</code> and <code>height</code> so the layout does not jump while images load.</li>
+        <li>Use modern formats like AVIF or WebP, which are often half the size of a JPEG.</li>
+        <li>Add <code>loading="lazy"</code> to images below the fold.</li>
+      </ul>
+      <table>
+        <tr><th>Metric</th><th>Good</th><th>Needs work</th></tr>
+        <tr><td>Largest Contentful Paint</td><td>under 2.5 s</td><td>over 4 s</td></tr>
+        <tr><td>Interaction to Next Paint</td><td>under 200 ms</td><td>over 500 ms</td></tr>
+      </table>
+      <h2>4. Cache aggressively</h2>
+      <p>
+        Static assets with a content hash in their file name can be cached for a year. Your HTML, on the other hand, should be
+        revalidated on every visit so that users always get the latest version. A service worker can make repeat visits
+        feel instant, but only add one once the basics are in place.
+      </p>
+      <div style="height: 1400px"></div>
+      <h2>5. Keep an eye on third parties</h2>
+      <p>
+        Analytics, chat widgets and A/B testing tools are frequent offenders. Load them after the page becomes interactive,
+        and question whether each one still earns its place. Removing a single tag manager script has saved some teams more
+        than a second of load time.
+      </p>
+      <p>
+        Performance is a feature. Users notice when an app responds instantly, even if they cannot explain why — and they
+        definitely notice when it does not.
+      </p>
+    </article>
+    <footer><p>Thanks for reading! Questions? <a href="#">Reply to this post</a> or find me on social media.</p></footer>
+  </body>
+</html>

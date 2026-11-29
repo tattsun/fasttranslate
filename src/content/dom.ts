@@ -1,0 +1,81 @@
+/** DOM classification shared by the segmenter and the mutation handling. */
+
+export const enum Kind {
+  /** Invisible / non-text: not part of the text flow at all. */
+  Ignore,
+  /** Inline item kept as-is (image, code, form control…): becomes an <xN/> placeholder. */
+  Opaque,
+  /** Inline formatting: becomes <gN>…</gN> and its text is translated. */
+  Inline,
+  /** Block-level container: starts new segments. */
+  Block,
+  /** Block-level element whose content must never be translated (pre, contenteditable…). */
+  SkipBlock,
+}
+
+const IGNORE = new Set([
+  'script', 'style', 'noscript', 'template', 'head', 'title', 'meta', 'link', 'base', 'param',
+  'source', 'track', 'datalist', 'rt', 'rp', 'ft-trans', 'ft-ui',
+]);
+const OPAQUE = new Set([
+  'img', 'br', 'wbr', 'code', 'kbd', 'samp', 'var', 'tt', 'svg', 'math', 'input', 'select', 'textarea',
+  'canvas', 'video', 'audio', 'iframe', 'object', 'embed', 'picture', 'meter', 'progress',
+]);
+const INLINE = new Set([
+  'a', 'abbr', 'acronym', 'b', 'bdi', 'bdo', 'big', 'button', 'cite', 'data', 'del', 'dfn', 'em', 'font',
+  'i', 'ins', 'label', 'mark', 'q', 'ruby', 's', 'small', 'span', 'strike', 'strong', 'sub', 'sup', 'time',
+  'u', 'output', 'nobr',
+]);
+const SKIP_BLOCK = new Set(['pre', 'hr']);
+
+export function isNoTranslate(el: Element): boolean {
+  return (
+    el.getAttribute('translate') === 'no' ||
+    el.classList.contains('notranslate') ||
+    (el as HTMLElement).isContentEditable === true
+  );
+}
+
+export function kindOf(el: Element): Kind {
+  const name = el.localName;
+  if (IGNORE.has(name)) return Kind.Ignore;
+  const inlineish = OPAQUE.has(name) || INLINE.has(name);
+  if (isNoTranslate(el)) return inlineish ? Kind.Opaque : Kind.SkipBlock;
+  if (SKIP_BLOCK.has(name)) return Kind.SkipBlock;
+  if (OPAQUE.has(name)) return Kind.Opaque;
+  if (INLINE.has(name)) return Kind.Inline;
+  return Kind.Block;
+}
+
+/** True when an inline element contains block-level content (e.g. <a><div>…</div></a>). */
+export function hasBlockDescendant(el: Element, memo: WeakMap<Element, boolean>): boolean {
+  const m = memo.get(el);
+  if (m !== undefined) return m;
+  let r = false;
+  for (let c = el.firstElementChild; c; c = c.nextElementSibling) {
+    const k = kindOf(c);
+    if (k === Kind.Block || k === Kind.SkipBlock || (k === Kind.Inline && hasBlockDescendant(c, memo))) {
+      r = true;
+      break;
+    }
+  }
+  memo.set(el, r);
+  return r;
+}
+
+/** Nearest ancestor-or-self that hosts segments (a block, or a shadow root / document body). */
+export function nearestHost(node: Node): ParentNode | null {
+  const memo = new WeakMap<Element, boolean>();
+  let n: Node | null = node.nodeType === Node.ELEMENT_NODE ? node : node.parentNode;
+  while (n) {
+    if (n.nodeType === Node.DOCUMENT_FRAGMENT_NODE) return n as ShadowRoot;
+    if (n.nodeType !== Node.ELEMENT_NODE) return null;
+    const el = n as Element;
+    const k = kindOf(el);
+    if (k === Kind.Block || (k === Kind.Inline && hasBlockDescendant(el, memo))) return el;
+    n = el.parentNode;
+  }
+  return null;
+}
+
+export const LETTER_RE = /\p{L}/u;

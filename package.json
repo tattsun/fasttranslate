@@ -1,0 +1,31 @@
+{
+  "name": "fasttranslate",
+  "version": "1.0.0",
+  "description": "Fast, secure BYOK real-time page translation Chrome extension (Claude / OpenAI)",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:dev": "node scripts/build.mjs --dev",
+    "build:test": "node scripts/build.mjs --mock",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "test:e2e": "node scripts/build.mjs --mock && node test/e2e/run.mjs",
+    "icons": "node scripts/icons.mjs",
+    "package": "node scripts/build.mjs && cd dist && zip -qr ../fasttranslate.zip .",
+    "test:real": "node scripts/build.mjs --test && node test/e2e/real.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
+    "openai": "7.65.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.9",
+    "esbuild": "0.28.2",
+    "happy-dom": "21.0.4",
+    "playwright-core": "1.65.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "private": true,
+  "type": "module"
+}

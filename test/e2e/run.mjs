@@ -1,0 +1,332 @@
+// End-to-end test: loads dist-test/ into Chromium, configures a key through the
+// options page, and translates the fixture page through the mock API.
+//   npm run test:e2e
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { MOCK_KEY, startServer } from './server.mjs';
+
+const CHROME = process.env.CHROMIUM || '/opt/ms-playwright/chromium-1255/chrome-linux64/chrome';
+const EXT = path.resolve('dist-test');
+const ART = path.resolve('test/e2e/artifacts');
+const ORIGIN = 'http://127.0.0.1:8787';
+await mkdir(ART, { recursive: true });
+
+const { server, stats } = await startServer();
+const ctx = await chromium.launchPersistentContext('', {
+  executablePath: CHROME,
+  headless: true,
+  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--lang=ja'],
+  locale: 'ja-JP',
+  viewport: { width: 1000, height: 760 },
+});
+
+const results = [];
+async function step(name, fn) {
+  const t = Date.now();
+  try {
+    await fn();
+    results.push({ name, ok: true });
+    console.log(`  ✓ ${name} (${Date.now() - t} ms)`);
+  } catch (e) {
+    results.push({ name, ok: false });
+    console.log(`  ✗ ${name}\n      ${String(e?.message ?? e).split('\n').join('\n      ')}`);
+  }
+}
+const text = (page, sel) => page.locator(sel).evaluate((e) => e.textContent);
+const html = (page, sel) => page.locator(sel).evaluate((e) => e.innerHTML);
+const pageRequests = () => stats.anthropic.filter((r) => String(r.body.system).includes('JSON Lines'));
+const sentTexts = () => pageRequests().flatMap((r) => r.body.messages[0].content.split('\n').map((l) => JSON.parse(l).t));
+
+try {
+  const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
+  const extId = new URL(sw.url()).host;
+  const setSettings = (patch) =>
+    sw.evaluate(async (p) => {
+      const { settings } = await chrome.storage.local.get('settings');
+      await chrome.storage.local.set({ settings: { ...settings, ...p } });
+    }, patch);
+  const runOnTab = (tabId, msg) => sw.evaluate(([id, m]) => globalThis.__ft.runOnTab(id, m), [tabId, msg]);
+
+  console.log(`extension ${extId}`);
+  const options = await ctx.newPage();
+  await options.goto(`chrome-extension://${extId}/options.html`);
+
+  await step('manifest loads without errors and options page renders', async () => {
+    await options.locator('.card[data-provider=anthropic]').waitFor();
+    assert.equal(await options.title(), 'FastTranslate 設定');
+  });
+
+  await step('rejects a key for the wrong provider', async () => {
+    const card = options.locator('.card[data-provider=openai]');
+    await card.locator('input.key').fill(MOCK_KEY);
+    await card.locator('button.save').click();
+    await card.locator('.result.err').waitFor();
+  });
+
+  await step('saves the API key encrypted (never stored or shown in plaintext)', async () => {
+    const card = options.locator('.card[data-provider=anthropic]');
+    await card.locator('input.key').fill(MOCK_KEY);
+    await card.locator('button.save').click();
+    await card.locator('.badge.set').waitFor();
+    assert.equal(await card.locator('input.key').inputValue(), '', 'input cleared after save');
+    assert.match(await card.locator('.badge').textContent(), new RegExp(MOCK_KEY.slice(-4)));
+    const dump = await sw.evaluate(async () =>
+      JSON.stringify({ local: await chrome.storage.local.get(null), session: await chrome.storage.session.get(null) }),
+    );
+    assert.ok(!dump.includes(MOCK_KEY), 'key must not appear in storage in plaintext');
+    assert.ok(!dump.includes(MOCK_KEY.slice(8, 30)), 'no key fragments in storage');
+    assert.ok(dump.includes('"ct"'), 'ciphertext stored');
+    assert.ok(!(await options.content()).includes(MOCK_KEY), 'key not in options page DOM');
+  });
+
+  await step('"Test" button round-trips through the API', async () => {
+    const card = options.locator('.card[data-provider=anthropic]');
+    await card.locator('button.test').click();
+    await card.locator('.result.ok').waitFor();
+    const req = stats.anthropic.at(-1);
+    assert.equal(req.headers['anthropic-dangerous-direct-browser-access'], 'true');
+    assert.equal(req.body.model, 'claude-haiku-5-5');
+    assert.deepEqual(req.body.thinking, { type: 'disabled' });
+    assert.deepEqual(req.body.output_config, { effort: 'low' });
+    assert.equal(req.body.stream, true);
+    assert.equal(req.body.temperature, undefined);
+  });
+  await options.screenshot({ path: `${ART}/options.png`, fullPage: true });
+
+  await setSettings({ targetLang: 'ja', displayMode: 'replace' });
+  const page = await ctx.newPage();
+  await page.goto(`${ORIGIN}/page.html`);
+  const originals = await page.evaluate(() => {
+    window.__link = document.getElementById('link');
+    const o = {};
+    for (const id of ['p1', 'nav', 'mismatch', 'title', 'ja', 'pre', 'nt']) o[id] = document.getElementById(id).innerHTML;
+    return o;
+  });
+  const tabId = await sw.evaluate(async (origin) => (await chrome.tabs.query({ url: `${origin}/*` }))[0].id, ORIGIN);
+
+  let firstPaint = 0;
+  await step('translates visible content, streaming the first segment quickly', async () => {
+    const t0 = Date.now();
+    await runOnTab(tabId, { t: 'toggle' });
+    await page.waitForFunction(() => document.getElementById('title').textContent.startsWith('JA('), null, { timeout: 5000 });
+    firstPaint = Date.now() - t0;
+    await page.waitForFunction(() => document.getElementById('p1').textContent.startsWith('JA('), null, { timeout: 5000 });
+  });
+
+  await step('keeps links and formatting: same <a> element, same href, code untouched', async () => {
+    assert.equal(await text(page, '#p1'), 'JA(Read the docs before you run npm install.)');
+    assert.ok(await page.evaluate(() => document.getElementById('link') === window.__link), 'link node identity preserved');
+    assert.equal(await page.locator('#link').getAttribute('href'), 'https://example.com/docs');
+    assert.equal(await text(page, '#link b'), 'docs');
+    assert.equal(await text(page, '#p1 code'), 'npm install');
+    assert.ok(sentTexts().includes('Read <g0>the <g1>docs</g1></g0> before you run <x2/>.'));
+  });
+
+  await step('menus translated item by item', async () => {
+    await page.waitForFunction(() => document.querySelector('#nav li a').textContent === 'JA(Home)');
+  });
+
+  await step('never reads Japanese text, inputs, textarea, <pre> or translate="no"', async () => {
+    const all = sentTexts().join('\n');
+    for (const s of ['日本語', 'Do not translate', 'Nor this', 'greeting', 'BrandName']) assert.ok(!all.includes(s), `sent: ${s}`);
+    assert.equal(await page.locator('#inp').inputValue(), 'Do not translate this input');
+    assert.equal(await html(page, '#pre'), originals.pre);
+    assert.equal(await html(page, '#nt'), originals.nt);
+    assert.equal(await html(page, '#ja'), originals.ja);
+  });
+
+  await step('identical strings on a page are requested once', async () => {
+    await page.waitForFunction(() => document.getElementById('dup2').textContent === 'JA(Reply)');
+    assert.equal(await text(page, '#dup1'), 'JA(Reply)');
+    assert.equal(sentTexts().filter((t) => t === 'Reply').length, 1);
+  });
+
+  await step('broken markup in a response is re-requested once (bypassing the cache)', async () => {
+    await page.waitForFunction(() => document.getElementById('mismatch').textContent === 'JA(Click DROP-TAGS here to continue.)', null, { timeout: 5000 });
+    assert.equal(sentTexts().filter((t) => t.includes('DROP-TAGS')).length, 2);
+    assert.equal(await page.locator('#mlink').getAttribute('href'), '#');
+  });
+
+  await step('content below the fold is not sent until scrolled near', async () => {
+    assert.ok(!sentTexts().some((t) => t.includes('far below')), 'far paragraph sent too early');
+    await page.locator('#far').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.getElementById('far').textContent.startsWith('JA('), null, { timeout: 5000 });
+    await page.evaluate(() => scrollTo(0, 0));
+  });
+
+  await step('page updates are re-translated (text change, node replacement, appended content)', async () => {
+    await page.evaluate(() => {
+      document.getElementById('counter').firstChild.data = 'You now have ';
+    });
+    await page.waitForFunction(() => document.getElementById('counter').textContent === 'JA(You now have 3 new messages)', null, { timeout: 5000 });
+    await page.evaluate(() => document.getElementById('dup1').replaceChildren('Thanks for the reply'));
+    await page.waitForFunction(() => document.getElementById('dup1').textContent === 'JA(Thanks for the reply)', null, { timeout: 5000 });
+    await page.evaluate(() => {
+      const p = document.createElement('p');
+      p.id = 'new';
+      p.textContent = 'A freshly streamed chat message';
+      document.getElementById('feed').append(p);
+    });
+    await page.waitForFunction(() => document.getElementById('new')?.textContent === 'JA(A freshly streamed chat message)', null, { timeout: 5000 });
+  });
+
+  await step('text streaming into a paragraph (chat UI) is translated once it settles, not per token', async () => {
+    const words = 'The assistant is streaming this answer one word at a time to the page'.split(' ');
+    await page.evaluate(async (ws) => {
+      const p = document.createElement('p');
+      p.id = 'stream';
+      const t = document.createTextNode(ws[0]);
+      p.append(t);
+      document.getElementById('feed').append(p);
+      for (const w of ws.slice(1)) {
+        await new Promise((r) => setTimeout(r, 40));
+        t.data += ' ' + w;
+      }
+    }, words);
+    const final = words.join(' ');
+    await page.waitForFunction((f) => document.getElementById('stream').textContent === `JA(${f})`, final, { timeout: 5000 });
+    const calls = sentTexts().filter((t) => t.startsWith('The assistant')).length;
+    assert.ok(calls <= 2, `expected at most 2 requests for the streamed paragraph, got ${calls}`);
+  });
+
+  await step('page scripts cannot reach the extension', async () => {
+    const reach = await page.evaluate(() => typeof globalThis.chrome?.runtime?.sendMessage);
+    assert.equal(reach, 'undefined');
+  });
+
+  await page.screenshot({ path: `${ART}/translated.png` });
+  const popup = await ctx.newPage();
+  await popup.setViewportSize({ width: 320, height: 420 });
+  await popup.goto(`chrome-extension://${extId}/popup.html?tab=${tabId}`);
+  await popup.locator('#toggle.active').waitFor({ timeout: 3000 }).catch(() => {});
+  await popup.waitForTimeout(500); // let the progress bar animation settle
+  await popup.screenshot({ path: `${ART}/popup.png` });
+  await popup.close();
+
+  await step('"show original" restores the exact original DOM', async () => {
+    await runOnTab(tabId, { t: 'toggle' });
+    for (const id of ['p1', 'nav', 'mismatch', 'title']) assert.equal(await html(page, `#${id}`), originals[id], `#${id} restored`);
+    assert.equal(await page.locator('ft-trans').count(), 0);
+  });
+
+  await step('re-translating the page is served from cache (no new API calls)', async () => {
+    const before = pageRequests().length;
+    await runOnTab(tabId, { t: 'toggle' });
+    await page.waitForFunction(() => document.getElementById('p1').textContent.startsWith('JA('), null, { timeout: 5000 });
+    await page.waitForTimeout(300);
+    assert.equal(pageRequests().length, before);
+    await runOnTab(tabId, { t: 'toggle' });
+  });
+
+  await step('cache survives a page reload', async () => {
+    await page.reload();
+    const before = pageRequests().length;
+    const t0 = Date.now();
+    await runOnTab(tabId, { t: 'toggle' });
+    await page.waitForFunction(() => document.getElementById('p1').textContent.startsWith('JA('), null, { timeout: 5000 });
+    console.log(`      cached first paint: ${Date.now() - t0} ms`);
+    assert.equal(pageRequests().length, before);
+    await runOnTab(tabId, { t: 'stop' });
+  });
+
+  await step('bilingual mode shows the translation under the original', async () => {
+    await setSettings({ displayMode: 'bilingual' });
+    await runOnTab(tabId, { t: 'start' });
+    await page.locator('#p1 ft-trans').waitFor({ timeout: 5000 });
+    assert.equal(await text(page, '#p1 ft-trans'), 'JA(Read the docs before you run npm install.)');
+    assert.ok((await text(page, '#p1')).startsWith('Read the docs before you run npm install.'));
+    await page.screenshot({ path: `${ART}/bilingual.png` });
+    await runOnTab(tabId, { t: 'stop' });
+    assert.equal(await page.locator('ft-trans').count(), 0);
+    await setSettings({ displayMode: 'replace' });
+  });
+
+  await step('selected text is translated in a popup', async () => {
+    await page.evaluate(() => {
+      const r = document.createRange();
+      r.selectNodeContents(document.getElementById('title'));
+      const s = getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    });
+    const before = stats.anthropic.length;
+    await runOnTab(tabId, { t: 'selection' });
+    const deadline = Date.now() + 5000;
+    while (stats.anthropic.length === before && Date.now() < deadline) await page.waitForTimeout(50);
+    const req = stats.anthropic.at(-1);
+    assert.equal(req.body.messages[0].content, 'Fast translation, right in your browser');
+    assert.ok(req.body.system.includes('Output only the translation'));
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${ART}/selection.png` });
+  });
+
+  await step('an invalid key surfaces an actionable error', async () => {
+    const card = options.locator('.card[data-provider=anthropic]');
+    await card.locator('input.key').fill('sk-ant-wrong-key-000000000000000000');
+    await card.locator('button.save').click();
+    await options.waitForTimeout(200);
+    await options.locator('#clearCache').click(); // cached pages need no API call, so no auth error would occur
+    await options.waitForTimeout(200);
+    await page.reload();
+    await runOnTab(tabId, { t: 'start' });
+    await page.waitForTimeout(1200);
+    const status = await sw.evaluate((id) => chrome.tabs.sendMessage(id, { t: 'status' }), tabId);
+    assert.equal(status.error?.code, 'auth');
+    await page.screenshot({ path: `${ART}/error.png` });
+  });
+
+  await step('OpenAI Responses API path (gpt-6-luna, store:false, reasoning none)', async () => {
+    const card = options.locator('.card[data-provider=openai]');
+    await card.locator('input.key').fill('sk-proj-openai-test-key-000000000000');
+    await card.locator('button.save').click();
+    await card.locator('.badge.set').waitFor();
+    await setSettings({ provider: 'openai' });
+    const before = stats.openai.length;
+    await card.locator('button.test').click();
+    await card.locator('.result.err, .result.ok').waitFor();
+    const req = stats.openai[before];
+    assert.ok(req, 'request reached the OpenAI endpoint');
+    assert.equal(req.body.model, 'gpt-6-luna');
+    assert.equal(req.body.store, false);
+    assert.deepEqual(req.body.reasoning, { effort: 'none' });
+    assert.equal(req.body.stream, true);
+    await setSettings({ provider: 'anthropic' });
+  });
+
+  await step('OpenAI-compatible / local LLM endpoint (no key, <think> output filtered)', async () => {
+    const card = options.locator('.card[data-provider=custom]');
+    await card.locator('input.baseurl').fill(`${ORIGIN}/compat/v1/`);
+    await card.locator('button.save-url').click();
+    await card.locator('.result.ok').waitFor();
+    await card.locator('input.model').fill('local-model');
+    await card.locator('input.model').dispatchEvent('change');
+    await card.locator('input[type=radio]').check();
+    await card.locator('.badge.set').waitFor();
+    await card.locator('button.test').click();
+    await card.locator('.result.ok').waitFor({ timeout: 5000 });
+    const req = stats.compat.at(-1);
+    assert.equal(req.body.model, 'local-model');
+    assert.equal(req.body.stream, true);
+    assert.equal(req.body.messages[0].role, 'system');
+    assert.equal(req.headers['authorization'], 'Bearer not-needed');
+    await page.reload();
+    await page.evaluate(() => scrollTo(0, 0));
+    await runOnTab(tabId, { t: 'start' });
+    await page.waitForFunction(() => document.getElementById('p1').textContent === 'LOCAL(Read the docs before you run npm install.)', null, { timeout: 5000 });
+    assert.equal(await page.locator('#link').getAttribute('href'), 'https://example.com/docs');
+    await runOnTab(tabId, { t: 'stop' });
+    await options.screenshot({ path: `${ART}/options-custom.png`, fullPage: true });
+    await setSettings({ provider: 'anthropic' });
+  });
+
+  console.log(`\nmock first paint after trigger: ${firstPaint} ms`);
+} finally {
+  await ctx.close();
+  server.close();
+}
+
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} e2e checks passed`);
+process.exit(failed.length ? 1 : 0);

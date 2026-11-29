@@ -1,0 +1,165 @@
+import { findLanguage } from '../shared/languages';
+import type { Settings } from '../shared/settings';
+import * as cache from './cache';
+import { JsonObjectStream } from './jsonl';
+import { maxTokensFor, pagePrompt, pageUserMessage, PROMPT_VERSION, selectionPrompt } from './prompt';
+import { AbortedError, streamCompletion, TranslateError } from './providers';
+import { getApiKey } from './secrets';
+
+/** Global cap on simultaneous API requests across all tabs (per-tab limits live in the content script). */
+class Semaphore {
+  private active = 0;
+  private waiters: Array<() => void> = [];
+  constructor(private readonly max: number) {}
+
+  async acquire(signal: AbortSignal): Promise<() => void> {
+    if (signal.aborted) throw new AbortedError();
+    if (this.active >= this.max) {
+      await new Promise<void>((resolve, reject) => {
+        const go = () => {
+          signal.removeEventListener('abort', onAbort);
+          resolve();
+        };
+        const onAbort = () => {
+          this.waiters = this.waiters.filter((w) => w !== go);
+          reject(new AbortedError());
+        };
+        this.waiters.push(go);
+        signal.addEventListener('abort', onAbort, { once: true });
+      });
+    }
+    this.active++;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.active--;
+      this.waiters.shift()?.();
+    };
+  }
+}
+
+const semaphore = new Semaphore(10);
+
+export interface BatchContext {
+  settings: Settings;
+  signal: AbortSignal;
+  /** false for incognito tabs: never write the cache to disk. */
+  persist: boolean;
+  /** Skip cache reads (used when re-requesting a segment whose markup came back broken). */
+  fresh: boolean;
+  onResult: (index: number, text: string) => void;
+}
+
+function plausible(src: string, out: string): boolean {
+  if (!out.trim()) return !src.trim();
+  return out.length <= src.length * 8 + 200;
+}
+
+/** Resolve what a request needs for the selected engine, or explain what is missing. */
+async function endpoint(settings: Settings): Promise<{ apiKey: string; model: string; baseURL?: string; cacheScope: string }> {
+  const provider = settings.provider;
+  const model = settings.models[provider];
+  const key = await getApiKey(provider);
+  if (provider === 'custom') {
+    if (!settings.customBaseUrl || !model) throw new TranslateError('bad_request', 'Set the base URL and model of the custom endpoint first.');
+    return { apiKey: key ?? '', model, baseURL: settings.customBaseUrl, cacheScope: `${provider}|${settings.customBaseUrl}` };
+  }
+  if (!key) throw new TranslateError('no_key', 'API key is not set.');
+  return { apiKey: key, model, cacheScope: provider };
+}
+
+/**
+ * Translate a batch of segments. Results are delivered through ctx.onResult as
+ * soon as each one is complete (cache hits immediately, the rest while the
+ * response streams). Resolves with the indices that got no translation.
+ */
+export async function translateBatch(segs: string[], ctx: BatchContext): Promise<number[]> {
+  const { settings } = ctx;
+  const provider = settings.provider;
+  const lang = findLanguage(settings.targetLang);
+  const { apiKey, model, baseURL, cacheScope } = await endpoint(settings);
+
+  const done = new Array<boolean>(segs.length).fill(false);
+  const keys = settings.cacheEnabled
+    ? await Promise.all(segs.map((s) => cache.cacheKey(cacheScope, model, lang.code, PROMPT_VERSION, s)))
+    : null;
+
+  if (keys && !ctx.fresh) {
+    const hits = await cache.getMany(keys);
+    hits.forEach((hit, i) => {
+      if (hit !== undefined) {
+        done[i] = true;
+        ctx.onResult(i, hit);
+      }
+    });
+  }
+
+  const todo = segs.map((_, i) => i).filter((i) => !done[i]);
+  if (!todo.length) return [];
+
+  const release = await semaphore.acquire(ctx.signal);
+  try {
+    const sub = todo.map((i) => segs[i]!);
+    const parser = new JsonObjectStream((k, text) => {
+      const idx = todo[k];
+      if (idx === undefined || done[idx] || !plausible(segs[idx]!, text)) return;
+      done[idx] = true;
+      ctx.onResult(idx, text);
+      if (keys) cache.put(keys[idx]!, text, ctx.persist);
+    });
+    await streamCompletion(provider, {
+      model,
+      apiKey,
+      baseURL,
+      system: pagePrompt(lang.name),
+      user: pageUserMessage(sub),
+      maxTokens: maxTokensFor(sub),
+      signal: ctx.signal,
+      onText: (d) => parser.push(d),
+    });
+  } finally {
+    release();
+  }
+  return todo.filter((i) => !done[i]);
+}
+
+export async function translateSelection(
+  text: string,
+  settings: Settings,
+  signal: AbortSignal,
+  onDelta: (d: string) => void,
+): Promise<void> {
+  const { apiKey, model, baseURL } = await endpoint(settings);
+  const lang = findLanguage(settings.targetLang);
+  const release = await semaphore.acquire(signal);
+  try {
+    await streamCompletion(settings.provider, {
+      model,
+      apiKey,
+      baseURL,
+      system: selectionPrompt(lang.name),
+      user: text,
+      maxTokens: Math.min(16_000, Math.ceil(text.length * 1.6) + 256),
+      signal,
+      onText: onDelta,
+    });
+  } finally {
+    release();
+  }
+}
+
+/** Minimal round trip used by the "Test" button in the options page. */
+export async function testProvider(settings: Settings): Promise<{ sample: string; ms: number }> {
+  const started = performance.now();
+  let sample = '';
+  const missing = await translateBatch(['Hello, world! <g0>Fast</g0> translation is ready.'], {
+    settings: { ...settings, cacheEnabled: false },
+    signal: AbortSignal.timeout(settings.provider === 'custom' ? 120_000 : 30_000),
+    persist: false,
+    fresh: true,
+    onResult: (_i, t) => (sample = t),
+  });
+  if (missing.length) throw new TranslateError('unknown', 'The model answered, but not in the expected format.');
+  return { sample: sample.replace(/<\/?[gx]\d+\/?>/g, ''), ms: Math.round(performance.now() - started) };
+}

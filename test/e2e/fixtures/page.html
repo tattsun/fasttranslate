@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>FastTranslate fixture</title>
+    <style>
+      body { font: 16px/1.6 system-ui, sans-serif; max-width: 720px; margin: 32px auto; padding: 0 16px; color: #1f2937; }
+      nav ul { display: flex; gap: 16px; list-style: none; padding: 0; }
+      .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 16px; margin: 12px 0; }
+      code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <nav><ul id="nav"><li><a href="#">Home</a></li><li><a href="#">Pricing</a></li><li><a href="#">Blog</a></li></ul></nav>
+    <h1 id="title">Fast translation, right in your browser</h1>
+    <p id="p1">Read <a id="link" href="https://example.com/docs">the <b>docs</b></a> before you run <code>npm install</code>.</p>
+    <p id="ja">これは日本語の段落です。翻訳は不要です。</p>
+    <div class="card"><p id="dup1">Reply</p></div>
+    <div class="card"><p id="dup2">Reply</p></div>
+    <p id="mismatch">Click <a id="mlink" href="#">DROP-TAGS here</a> to continue.</p>
+    <p id="counter">You have <span id="count">3</span> new messages</p>
+    <form><input id="inp" value="Do not translate this input" /> <textarea id="ta">Nor this textarea</textarea></form>
+    <pre id="pre">const greeting = "Hello world";</pre>
+    <p id="nt" translate="no">BrandName stays as is</p>
+    <div id="feed"></div>
+    <div style="height: 2600px"></div>
+    <p id="far">This paragraph is far below the fold and is only translated when you scroll to it.</p>
+  </body>
+</html>

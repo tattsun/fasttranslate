@@ -1,0 +1,135 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FastTranslate</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <header class="top">
+        <img src="icons/icon-48.png" alt="" width="36" height="36" />
+        <h1 data-i18n="opt_title"></h1>
+      </header>
+
+      <section>
+        <h2 data-i18n="opt_keys"></h2>
+        <p class="help" data-i18n="opt_keysDesc"></p>
+        <div class="cards">
+          <template id="providerCard">
+            <article class="card">
+              <div class="card-head">
+                <div>
+                  <h3 class="pname"></h3>
+                  <span class="badge"></span>
+                </div>
+                <label class="use">
+                  <input type="radio" name="provider" />
+                  <span data-i18n="useThisEngine"></span>
+                </label>
+              </div>
+              <div class="url-block" hidden>
+                <form class="url-form" autocomplete="off">
+                  <input class="baseurl" type="url" spellcheck="false" placeholder="http://localhost:11434/v1" aria-label="Base URL" />
+                  <button class="btn primary save-url" type="submit" data-i18n="save"></button>
+                </form>
+                <datalist class="url-presets"></datalist>
+                <p class="help" data-i18n="baseUrlHelp"></p>
+                <p class="help" data-i18n="ollamaHint"></p>
+                <p class="warn insecure" hidden data-i18n="insecureHttp"></p>
+              </div>
+              <form class="key-form" autocomplete="off">
+                <input class="key" type="password" spellcheck="false" autocomplete="off" data-i18n-placeholder="keyPlaceholder" />
+                <button class="btn primary save" type="submit" data-i18n="save"></button>
+              </form>
+              <div class="row">
+                <label class="model-label"><span data-i18n="model"></span>
+                  <input class="model" type="text" spellcheck="false" />
+                </label>
+                <datalist></datalist>
+              </div>
+              <div class="row actions">
+                <button class="btn test" type="button" data-i18n="test"></button>
+                <button class="btn danger del" type="button" data-i18n="delete"></button>
+                <a class="getkey" target="_blank" rel="noopener noreferrer" data-i18n="getKey"></a>
+              </div>
+              <p class="result" aria-live="polite"></p>
+            </article>
+          </template>
+        </div>
+      </section>
+
+      <section>
+        <h2 data-i18n="opt_translation"></h2>
+        <div class="grid">
+          <label class="item"><span data-i18n="defaultTarget"></span><select id="target"></select></label>
+          <div class="item">
+            <span data-i18n="display"></span>
+            <div class="seg" role="radiogroup">
+              <button type="button" role="radio" data-mode="replace" data-i18n="modeReplace"></button>
+              <button type="button" role="radio" data-mode="bilingual" data-i18n="modeBilingual"></button>
+            </div>
+          </div>
+          <label class="item">
+            <span><span data-i18n="concurrency"></span> <output id="concurrencyOut"></output></span>
+            <input id="concurrency" type="range" min="1" max="8" step="1" />
+            <small class="help" data-i18n="concurrencyHelp"></small>
+          </label>
+          <label class="item switch-row"><span data-i18n="showPill"></span><input id="showPill" type="checkbox" role="switch" /></label>
+        </div>
+      </section>
+
+      <section>
+        <h2 data-i18n="opt_auto"></h2>
+        <label class="item switch-row">
+          <span><span data-i18n="autoAllForeign"></span><small class="help block" data-i18n="autoAllForeignHelp"></small></span>
+          <input id="autoAll" type="checkbox" role="switch" />
+        </label>
+        <div class="item">
+          <span data-i18n="autoSites"></span>
+          <small class="help" data-i18n="autoSitesHelp"></small>
+          <ul id="autoSites" class="chips"></ul>
+        </div>
+        <div class="item">
+          <span data-i18n="neverSites"></span>
+          <form id="neverForm" class="inline-form">
+            <input id="neverInput" type="text" spellcheck="false" data-i18n-placeholder="neverSitesHelp" />
+            <button class="btn" type="submit" data-i18n="add"></button>
+          </form>
+          <ul id="neverSites" class="chips"></ul>
+        </div>
+      </section>
+
+      <section>
+        <h2 data-i18n="opt_privacy"></h2>
+        <div class="item">
+          <span data-i18n="keyStorage"></span>
+          <label class="radio"><input type="radio" name="keyStorage" value="persistent" /> <span data-i18n="keyStoragePersistent"></span></label>
+          <label class="radio"><input type="radio" name="keyStorage" value="session" /> <span data-i18n="keyStorageSession"></span></label>
+        </div>
+        <label class="item switch-row">
+          <span><span data-i18n="cache"></span><small class="help block" data-i18n="cacheHelp"></small></span>
+          <input id="cacheEnabled" type="checkbox" role="switch" />
+        </label>
+        <div class="row">
+          <span id="cacheCount" class="muted"></span>
+          <button id="clearCache" class="btn" type="button" data-i18n="clearCache"></button>
+        </div>
+        <h3 class="sub" data-i18n="opt_about"></h3>
+        <ul class="facts">
+          <li data-i18n="about1"></li>
+          <li data-i18n="about2"></li>
+          <li data-i18n="about3"></li>
+        </ul>
+      </section>
+
+      <section>
+        <h2 data-i18n="opt_shortcuts"></h2>
+        <ul id="shortcuts" class="shortcuts"></ul>
+        <button id="changeShortcuts" class="btn" type="button" data-i18n="changeShortcuts"></button>
+      </section>
+    </main>
+    <script src="options.js" type="module"></script>
+  </body>
+</html>

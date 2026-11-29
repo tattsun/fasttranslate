@@ -1,0 +1,16 @@
+/* Bilingual mode: translation shown next to the original. Kept minimal so it inherits the page's typography. */
+ft-trans {
+  display: block;
+  margin: 0.2em 0 0.35em;
+  opacity: 0.92;
+  font-style: normal;
+  text-decoration: none;
+  border-left: 2px solid rgba(99, 102, 241, 0.45);
+  padding-left: 0.5em;
+}
+ft-trans[data-mode='inline'] {
+  display: inline;
+  margin: 0 0 0 0.35em;
+  padding-left: 0;
+  border-left: 0;
+}

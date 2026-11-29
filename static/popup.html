@@ -1,0 +1,62 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>FastTranslate</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="icons/icon-32.png" alt="" width="20" height="20" />
+        <span>FastTranslate</span>
+      </div>
+      <button id="openOptions" class="icon-btn" data-i18n-title="settings">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+        </svg>
+      </button>
+    </header>
+
+    <div id="notice" class="notice" hidden>
+      <span id="noticeText"></span>
+      <button id="noticeAction" class="link" hidden></button>
+    </div>
+
+    <button id="toggle" class="primary">
+      <span id="toggleLabel" data-i18n="translatePage"></span>
+      <kbd id="shortcut" hidden></kbd>
+    </button>
+
+    <div id="progress" class="progress" hidden>
+      <div class="track"><span id="progressBar"></span></div>
+      <span id="progressText"></span>
+    </div>
+
+    <div class="fields">
+      <label class="field">
+        <span data-i18n="targetLanguage"></span>
+        <select id="target"></select>
+      </label>
+      <label class="field">
+        <span data-i18n="engine"></span>
+        <select id="engine"></select>
+      </label>
+      <div class="field">
+        <span data-i18n="display"></span>
+        <div class="seg" role="radiogroup">
+          <button type="button" role="radio" data-mode="replace" data-i18n="modeReplace"></button>
+          <button type="button" role="radio" data-mode="bilingual" data-i18n="modeBilingual"></button>
+        </div>
+      </div>
+      <label class="field switch-row" id="alwaysRow">
+        <span data-i18n="alwaysThisSite"></span>
+        <input type="checkbox" id="always" role="switch" />
+      </label>
+    </div>
+
+    <footer id="hint"></footer>
+    <script src="popup.js" type="module"></script>
+  </body>
+</html>
