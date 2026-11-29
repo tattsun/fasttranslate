@@ -1,6 +1,6 @@
 # FastTranslate
 
-[English](README.md)
+[English](../../README.md) · **日本語** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md)
 
 自分の API キーで使う、高速・安全な Chrome 用リアルタイム翻訳。
 
@@ -8,7 +8,7 @@
 
 ## インストール
 
-1. [Releases](../../releases) から `fasttranslate-<version>.zip` をダウンロードして展開します
+1. [Releases](https://github.com/tattsun/fasttranslate/releases) から `fasttranslate-<version>.zip` をダウンロードして展開します
    （自分でビルドする場合は `npm ci && npm run build` → `dist/`）。
 2. `chrome://extensions` で **デベロッパーモード** をオンにし、**パッケージ化されていない拡張機能を読み込む** でそのフォルダを選びます。
 3. 拡張機能の設定で API キー（またはローカル LLM の URL）を登録し、**テスト** を押します。
@@ -33,7 +33,8 @@ Ollama は `OLLAMA_ORIGINS='chrome-extension://*' ollama serve` で起動して�
 
 - API キーは端末内で暗号化して保存します。送信先は選んだプロバイダだけです。
 - 送るのは翻訳するページの表示中のテキストだけです（URL・Cookie・利用統計は送りません）。
-- 入力欄・コード・編集可能な領域は読み取りません。翻訳はプレーンテキストとして挿入します。
+- ページ翻訳では入力欄・コード・編集可能な領域を対象外にします。翻訳はプレーンテキストとして挿入します。
+- [プライバシーポリシー](../privacy/PRIVACY.ja.md)
 
 ## 開発
 
