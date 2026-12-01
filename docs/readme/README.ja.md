@@ -6,12 +6,16 @@
 
 **Claude**・**OpenAI**・**OpenAI 互換 API**（Ollama・LM Studio・OpenRouter など）に対応しています。
 
+<a href="https://chromewebstore.google.com/detail/kondihaplkgdhidpgaaejhndikbaejbo"><img src="../assets/chrome-web-store-badge.png" alt="Available in the Chrome Web Store" height="58"></a>
+
+<img src="../../store/images/ja/01-translate.png" alt="FastTranslate" width="720">
+
 ## インストール
 
-1. [Releases](https://github.com/tattsun/fasttranslate/releases) から `fasttranslate-<version>.zip` をダウンロードして展開します
-   （自分でビルドする場合は `npm ci && npm run build` → `dist/`）。
-2. `chrome://extensions` で **デベロッパーモード** をオンにし、**パッケージ化されていない拡張機能を読み込む** でそのフォルダを選びます。
-3. 拡張機能の設定で API キー（またはローカル LLM の URL）を登録し、**テスト** を押します。
+1. [Chrome ウェブストア](https://chromewebstore.google.com/detail/kondihaplkgdhidpgaaejhndikbaejbo) からインストールします。
+2. 拡張機能の設定で API キー（またはローカル LLM の URL）を登録し、**テスト** を押します。
+
+手動でインストールする場合: [Releases](https://github.com/tattsun/fasttranslate/releases) から zip をダウンロードして展開し、`chrome://extensions` で **デベロッパーモード** をオンにして **パッケージ化されていない拡張機能を読み込む** から選びます。
 
 ## 使い方
 

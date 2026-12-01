@@ -6,12 +6,16 @@
 
 支援 **Claude**、**OpenAI** 以及任何 **OpenAI 相容 API**（Ollama、LM Studio、OpenRouter 等）。
 
+<a href="https://chromewebstore.google.com/detail/kondihaplkgdhidpgaaejhndikbaejbo"><img src="../assets/chrome-web-store-badge.png" alt="Available in the Chrome Web Store" height="58"></a>
+
+<img src="../../store/images/en/01-translate.png" alt="FastTranslate" width="720">
+
 ## 安裝
 
-1. 從 [Releases](https://github.com/tattsun/fasttranslate/releases) 下載 `fasttranslate-<version>.zip` 並解壓縮
-   （或自行建置：`npm ci && npm run build` → `dist/`）。
-2. 開啟 `chrome://extensions`，啟用 **開發人員模式**，點選 **載入未封裝項目**，選擇該資料夾。
-3. 在擴充功能的設定中加入 API 金鑰（或本機 LLM 的 URL），然後按 **Test**。
+1. 從 [Chrome 線上應用程式商店](https://chromewebstore.google.com/detail/kondihaplkgdhidpgaaejhndikbaejbo) 安裝。
+2. 在擴充功能的設定中加入 API 金鑰（或本機 LLM 的 URL），然後按 **Test**。
+
+手動安裝：從 [Releases](https://github.com/tattsun/fasttranslate/releases) 下載 zip 並解壓縮，在 `chrome://extensions` 啟用 **開發人員模式**，點選 **載入未封裝項目** 並選擇該資料夾。
 
 ## 使用方式
 

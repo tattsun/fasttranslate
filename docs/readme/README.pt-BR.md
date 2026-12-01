@@ -6,12 +6,16 @@ Tradução de páginas em tempo real para o Chrome, rápida e privada, com a sua
 
 Funciona com **Claude**, **OpenAI** ou qualquer **API compatível com OpenAI** (Ollama, LM Studio, OpenRouter…).
 
+<a href="https://chromewebstore.google.com/detail/kondihaplkgdhidpgaaejhndikbaejbo"><img src="../assets/chrome-web-store-badge.png" alt="Available in the Chrome Web Store" height="58"></a>
+
+<img src="../../store/images/en/01-translate.png" alt="FastTranslate" width="720">
+
 ## Instalação
 
-1. Baixe `fasttranslate-<version>.zip` em [Releases](https://github.com/tattsun/fasttranslate/releases) e descompacte
-   (ou compile você mesmo: `npm ci && npm run build` → `dist/`).
-2. Abra `chrome://extensions`, ative o **Modo do desenvolvedor**, clique em **Carregar sem compactação** e escolha a pasta.
-3. Nas configurações da extensão, adicione uma chave de API (ou a URL de um LLM local) e clique em **Test**.
+1. Instale pela [Chrome Web Store](https://chromewebstore.google.com/detail/kondihaplkgdhidpgaaejhndikbaejbo).
+2. Nas configurações da extensão, adicione uma chave de API (ou a URL de um LLM local) e clique em **Test**.
+
+Instalação manual: baixe o zip em [Releases](https://github.com/tattsun/fasttranslate/releases), descompacte, ative o **Modo do desenvolvedor** em `chrome://extensions` e use **Carregar sem compactação**.
 
 ## Uso
 

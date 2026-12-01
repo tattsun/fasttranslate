@@ -6,12 +6,16 @@
 
 支持 **Claude**、**OpenAI** 以及任何 **OpenAI 兼容 API**（Ollama、LM Studio、OpenRouter 等）。
 
+<a href="https://chromewebstore.google.com/detail/kondihaplkgdhidpgaaejhndikbaejbo"><img src="../assets/chrome-web-store-badge.png" alt="Available in the Chrome Web Store" height="58"></a>
+
+<img src="../../store/images/en/01-translate.png" alt="FastTranslate" width="720">
+
 ## 安装
 
-1. 从 [Releases](https://github.com/tattsun/fasttranslate/releases) 下载 `fasttranslate-<version>.zip` 并解压
-   （或自行构建：`npm ci && npm run build` → `dist/`）。
-2. 打开 `chrome://extensions`，开启 **开发者模式**，点击 **加载已解压的扩展程序**，选择该文件夹。
-3. 在扩展的设置中添加 API 密钥（或本地 LLM 的 URL），然后点击 **Test**。
+1. 从 [Chrome 应用商店](https://chromewebstore.google.com/detail/kondihaplkgdhidpgaaejhndikbaejbo) 安装。
+2. 在扩展的设置中添加 API 密钥（或本地 LLM 的 URL），然后点击 **Test**。
+
+手动安装：从 [Releases](https://github.com/tattsun/fasttranslate/releases) 下载 zip 并解压，在 `chrome://extensions` 中开启 **开发者模式**，点击 **加载已解压的扩展程序** 并选择该文件夹。
 
 ## 使用
 

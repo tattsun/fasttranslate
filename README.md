@@ -6,12 +6,16 @@ Fast, private, real-time page translation for Chrome — with your own API key.
 
 Works with **Claude**, **OpenAI**, or any **OpenAI-compatible API** (Ollama, LM Studio, OpenRouter…).
 
+<a href="https://chromewebstore.google.com/detail/kondihaplkgdhidpgaaejhndikbaejbo"><img src="docs/assets/chrome-web-store-badge.png" alt="Available in the Chrome Web Store" height="58"></a>
+
+<img src="store/images/en/01-translate.png" alt="FastTranslate" width="720">
+
 ## Install
 
-1. Download `fasttranslate-<version>.zip` from [Releases](https://github.com/tattsun/fasttranslate/releases) and unzip it
-   (or build it yourself: `npm ci && npm run build` → `dist/`).
-2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick the folder.
-3. In the extension's settings, add an API key (or a local LLM URL) and press **Test**.
+1. Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/kondihaplkgdhidpgaaejhndikbaejbo).
+2. In the extension's settings, add an API key (or a local LLM URL) and press **Test**.
+
+Manual install: download the zip from [Releases](https://github.com/tattsun/fasttranslate/releases), unzip it, turn on **Developer mode** in `chrome://extensions`, and use **Load unpacked**.
 
 ## Use
 
