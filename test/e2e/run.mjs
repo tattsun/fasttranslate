@@ -208,6 +208,38 @@ try {
   await popup.screenshot({ path: `${ART}/popup.png` });
   await popup.close();
 
+  await step('usage is counted on the device and shown in the popup and settings', async () => {
+    const month = async () => {
+      const { usage } = await sw.evaluate(() => chrome.storage.local.get('usage'));
+      return usage && Object.values(usage.months)[0];
+    };
+    // Counters reach storage about a second after the last request.
+    const deadline = Date.now() + 5000;
+    let m = await month();
+    while (m?.models['anthropic|claude-haiku-5-5']?.req !== stats.anthropic.length && Date.now() < deadline) {
+      await page.waitForTimeout(200);
+      m = await month();
+    }
+    const u = m?.models['anthropic|claude-haiku-5-5'];
+    assert.equal(u?.req, stats.anthropic.length, 'one count per completed API request');
+    assert.equal(u.in, 10 * u.req, 'input tokens as reported by the API');
+    assert.ok(u.out > 0);
+    assert.ok(m.translated > 0);
+    const dump = JSON.stringify(m);
+    assert.ok(!dump.includes('127.0.0.1') && !dump.includes('Read'), 'no URLs or page text in usage data');
+
+    const p = await ctx.newPage();
+    await p.goto(`chrome-extension://${extId}/popup.html?tab=${tabId}`);
+    await p.locator('#usage:not([hidden])').waitFor({ timeout: 3000 });
+    assert.match(await p.locator('#usage').textContent(), /^今月 ≈ (<)?\$0\.\d\d$/);
+    await p.close();
+
+    await options.locator('#usageRows tr').first().waitFor({ timeout: 3000 });
+    assert.match(await options.locator('#usageRows tr td').first().textContent(), /claude-haiku-5-5/);
+    assert.ok(await options.locator('#usageEmpty').isHidden());
+    await options.locator('#usage').screenshot({ path: `${ART}/options-usage.png` });
+  });
+
   await step('"show original" restores the exact original DOM', async () => {
     await runOnTab(tabId, { t: 'toggle' });
     for (const id of ['p1', 'nav', 'mismatch', 'title']) assert.equal(await html(page, `#${id}`), originals[id], `#${id} restored`);
@@ -232,6 +264,39 @@ try {
     console.log(`      cached first paint: ${Date.now() - t0} ms`);
     assert.equal(pageRequests().length, before);
     await runOnTab(tabId, { t: 'stop' });
+  });
+
+  await step('glossary terms reach the prompt and only text containing them is re-translated', async () => {
+    await options.locator('#glossary').fill('docs = DOCS-TERM\nKubernetes');
+    await options.locator('#saveStyle').click();
+    await options.locator('#styleResult.ok').waitFor();
+    assert.match(await options.locator('#styleResult').textContent(), /2/);
+    await page.evaluate(() => scrollTo(0, 0));
+    const before = pageRequests().length;
+    await runOnTab(tabId, { t: 'start' });
+    await page.waitForFunction(() => document.getElementById('title').textContent.startsWith('JA('), null, { timeout: 5000 });
+    await page.waitForFunction(() => document.getElementById('p1').textContent.startsWith('JA('), null, { timeout: 5000 });
+    await page.waitForTimeout(400);
+    const fresh = pageRequests().slice(before);
+    const sent = fresh.flatMap((r) => r.body.messages[0].content.split('\n').map((l) => JSON.parse(l).t));
+    assert.deepEqual(sent, ['Read <g0>the <g1>docs</g1></g0> before you run <x2/>.'], 'everything else comes from the cache');
+    assert.ok(fresh[0].body.system.includes('"docs" → "DOCS-TERM"'));
+    assert.ok(!fresh[0].body.system.includes('Kubernetes'), 'terms absent from the text are not sent');
+  });
+
+  await step('custom instructions re-translate an open page when saved', async () => {
+    const before = pageRequests().length;
+    await options.locator('#instructions').fill('Keep it short.');
+    await options.locator('#saveStyle').click();
+    const deadline = Date.now() + 5000;
+    while (!pageRequests().slice(before).some((r) => r.body.system.includes('Keep it short.')) && Date.now() < deadline) await page.waitForTimeout(50);
+    assert.ok(pageRequests().slice(before).some((r) => r.body.system.includes('Additional instructions:\nKeep it short.')));
+    await options.locator('#style').screenshot({ path: `${ART}/options-style.png` });
+    await runOnTab(tabId, { t: 'stop' });
+    await options.locator('#instructions').fill('');
+    await options.locator('#glossary').fill('');
+    await options.locator('#saveStyle').click();
+    await options.locator('#saveStyle:disabled').waitFor();
   });
 
   await step('bilingual mode shows the translation under the original', async () => {

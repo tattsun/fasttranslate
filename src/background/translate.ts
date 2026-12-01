@@ -2,9 +2,20 @@ import { findLanguage } from '../shared/languages';
 import type { Settings } from '../shared/settings';
 import * as cache from './cache';
 import { JsonObjectStream } from './jsonl';
-import { maxTokensFor, pagePrompt, pageUserMessage, PROMPT_VERSION, selectionPrompt } from './prompt';
+import {
+  maxTokensFor,
+  pagePrompt,
+  pageUserMessage,
+  preferencesBlock,
+  preferencesFor,
+  preferencesFrom,
+  preferencesKey,
+  PROMPT_VERSION,
+  selectionPrompt,
+} from './prompt';
 import { AbortedError, streamCompletion, TranslateError } from './providers';
 import { getApiKey } from './secrets';
+import { recordRequest, recordSegments } from './usage';
 
 /** Global cap on simultaneous API requests across all tabs (per-tab limits live in the content script). */
 class Semaphore {
@@ -80,9 +91,17 @@ export async function translateBatch(segs: string[], ctx: BatchContext): Promise
   const lang = findLanguage(settings.targetLang);
   const { apiKey, model, baseURL, cacheScope } = await endpoint(settings);
 
+  const prefs = preferencesFrom(settings);
   const done = new Array<boolean>(segs.length).fill(false);
   const keys = settings.cacheEnabled
-    ? await Promise.all(segs.map((s) => cache.cacheKey(cacheScope, model, lang.code, PROMPT_VERSION, s)))
+    ? await Promise.all(
+        segs.map((s) => {
+          // Only the preferences that can affect this segment are part of its key, so editing
+          // the glossary re-translates just the text that contains the edited terms.
+          const variant = preferencesKey(preferencesFor(prefs, [s]));
+          return cache.cacheKey(cacheScope, model, lang.code, PROMPT_VERSION, s, ...(variant ? [variant] : []));
+        }),
+      )
     : null;
 
   if (keys && !ctx.fresh) {
@@ -96,6 +115,7 @@ export async function translateBatch(segs: string[], ctx: BatchContext): Promise
   }
 
   const todo = segs.map((_, i) => i).filter((i) => !done[i]);
+  recordSegments(segs.length - todo.length, 0);
   if (!todo.length) return [];
 
   const release = await semaphore.acquire(ctx.signal);
@@ -108,20 +128,23 @@ export async function translateBatch(segs: string[], ctx: BatchContext): Promise
       ctx.onResult(idx, text);
       if (keys) cache.put(keys[idx]!, text, ctx.persist);
     });
-    await streamCompletion(provider, {
+    const result = await streamCompletion(provider, {
       model,
       apiKey,
       baseURL,
-      system: pagePrompt(lang.name),
+      system: pagePrompt(lang.name, preferencesBlock(preferencesFor(prefs, sub), lang.name)),
       user: pageUserMessage(sub),
       maxTokens: maxTokensFor(sub),
       signal: ctx.signal,
       onText: (d) => parser.push(d),
     });
+    recordRequest(provider, model, result.inputTokens, result.outputTokens);
   } finally {
     release();
   }
-  return todo.filter((i) => !done[i]);
+  const missing = todo.filter((i) => !done[i]);
+  recordSegments(0, todo.length - missing.length);
+  return missing;
 }
 
 export async function translateSelection(
@@ -132,18 +155,20 @@ export async function translateSelection(
 ): Promise<void> {
   const { apiKey, model, baseURL } = await endpoint(settings);
   const lang = findLanguage(settings.targetLang);
+  const prefs = preferencesFor(preferencesFrom(settings), [text]);
   const release = await semaphore.acquire(signal);
   try {
-    await streamCompletion(settings.provider, {
+    const result = await streamCompletion(settings.provider, {
       model,
       apiKey,
       baseURL,
-      system: selectionPrompt(lang.name),
+      system: selectionPrompt(lang.name, preferencesBlock(prefs, lang.name)),
       user: text,
       maxTokens: Math.min(16_000, Math.ceil(text.length * 1.6) + 256),
       signal,
       onText: onDelta,
     });
+    recordRequest(settings.provider, model, result.inputTokens, result.outputTokens);
   } finally {
     release();
   }

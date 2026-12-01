@@ -68,7 +68,8 @@ class Controller implements SchedulerHost {
     this.settings = await getSettings();
     const pageIsTarget = await pageIsInTarget(this.settings.targetLang);
     if (!this.active) return;
-    const key = `${this.settings.provider}|${this.settings.customBaseUrl}|${this.settings.models[this.settings.provider]}|${this.settings.targetLang}`;
+    const s = this.settings;
+    const key = [s.provider, s.customBaseUrl, s.models[s.provider], s.targetLang, s.customInstructions, s.glossary].join('\u0001');
     if (key !== this.memoKey) {
       this.memo.clear();
       this.memoKey = key;
@@ -126,7 +127,9 @@ class Controller implements SchedulerHost {
       next.provider !== prev.provider ||
       next.models[next.provider] !== prev.models[prev.provider] ||
       next.customBaseUrl !== prev.customBaseUrl ||
-      next.displayMode !== prev.displayMode;
+      next.displayMode !== prev.displayMode ||
+      next.customInstructions !== prev.customInstructions ||
+      next.glossary !== prev.glossary;
     if (relevant) void this.restart();
     else if (!next.showPill) ui.hidePill();
   }
