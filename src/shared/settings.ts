@@ -26,7 +26,14 @@ export interface Settings {
   /** Automatically translate every page whose language differs from targetLang. */
   autoAllForeign: boolean;
   showPill: boolean;
+  /** Free-form guidance for the translator (tone, domain…), written by the user. */
+  customInstructions: string;
+  /** One entry per line: "term = translation", or just "term" to keep it untranslated. See shared/glossary.ts. */
+  glossary: string;
 }
+
+export const MAX_INSTRUCTIONS = 2000;
+export const MAX_GLOSSARY = 10_000;
 
 export const PROVIDERS: Record<
   ProviderId,
@@ -120,6 +127,8 @@ export function defaultSettings(): Settings {
     neverTranslateSites: [],
     autoAllForeign: false,
     showPill: true,
+    customInstructions: '',
+    glossary: '',
   };
 }
 
@@ -149,6 +158,8 @@ export function normalizeSettings(raw: unknown): Settings {
     neverTranslateSites: strArr(r.neverTranslateSites),
     autoAllForeign: r.autoAllForeign === true,
     showPill: r.showPill !== false,
+    customInstructions: typeof r.customInstructions === 'string' ? r.customInstructions.slice(0, MAX_INSTRUCTIONS) : '',
+    glossary: typeof r.glossary === 'string' ? r.glossary.slice(0, MAX_GLOSSARY) : '',
   };
 }
 

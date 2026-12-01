@@ -2,6 +2,7 @@ import { localize, send, t } from '../shared/i18n';
 import { LANGUAGES } from '../shared/languages';
 import type { KeyStatus, TabStatus } from '../shared/messages';
 import { getSettings, onSettingsChanged, PROVIDERS, updateSettings, type ProviderId, type Settings } from '../shared/settings';
+import { formatTokens, formatUsd, getUsage, monthKey, onUsageChanged, summarize, type UsageData } from '../shared/usage';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -56,6 +57,10 @@ async function init(): Promise<void> {
     $('shortcut').hidden = false;
   }
   $('hint').textContent = t('shortcutHint', selKey || t('noShortcut'));
+
+  $('usage').addEventListener('click', () => void chrome.tabs.create({ url: chrome.runtime.getURL('options.html#usage') }));
+  renderUsage(await getUsage());
+  onUsageChanged(renderUsage);
 
   onSettingsChanged((s) => {
     settings = s;
@@ -130,6 +135,15 @@ function render(): void {
   } else {
     progress.hidden = true;
   }
+}
+
+/** "This month ≈ $0.42" (or the token count when no model has a known price). */
+function renderUsage(u: UsageData): void {
+  const el = $<HTMLButtonElement>('usage');
+  const sum = summarize(u.months[monthKey()]);
+  const locale = chrome.i18n.getUILanguage();
+  el.hidden = !sum.priced && !sum.tokens;
+  el.textContent = sum.priced ? t('popupUsage', formatUsd(sum.cost, locale)) : t('popupUsageTokens', formatTokens(sum.tokens, locale));
 }
 
 function customReady(): boolean {

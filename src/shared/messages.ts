@@ -64,6 +64,7 @@ export type RuntimeRequest =
   | { t: 'setKeyStorage'; mode: KeyStorage }
   | { t: 'clearCache' }
   | { t: 'cacheStats' }
+  | { t: 'resetUsage' }
   | { t: 'syncAutoTranslate' };
 
 export interface KeyInfo {

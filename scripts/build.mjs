@@ -5,6 +5,7 @@
 //   node scripts/build.mjs --mock     like --test, and API calls go to the local mock server
 import { build } from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { checkLocale, loadLocales } from './i18n.mjs';
 import { MESSAGES } from './locales.mjs';
 
 const args = new Set(process.argv.slice(2));
@@ -47,11 +48,15 @@ for (const f of ['popup.html', 'popup.css', 'options.html', 'options.css', 'cont
   await cp(`static/${f}`, `${outdir}/${f}`, { recursive: true });
 }
 
-// _locales from scripts/locales.mjs
-for (const lang of ['en', 'ja']) {
+// _locales from scripts/locales.mjs (en, ja) and scripts/locales/*.mjs (see scripts/i18n.mjs)
+const locales = await loadLocales();
+for (const [lang, messages] of Object.entries(locales)) {
+  const { errors, missing } = checkLocale(messages);
+  if (errors.length) throw new Error(`_locales/${lang}:\n  ${errors.join('\n  ')}`);
+  if (missing.length) console.warn(`_locales/${lang}: ${missing.length} untranslated, English used (${missing.join(', ')})`);
   const out = {};
   for (const [key, m] of Object.entries(MESSAGES)) {
-    let message = m[lang] ?? m.en;
+    let message = messages[key] ?? m.en;
     const placeholders = {};
     message = message.replace(/\$(\d)/g, (_, n) => {
       placeholders[`p${n}`] = { content: `$${n}` };

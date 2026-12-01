@@ -80,6 +80,26 @@
         </div>
       </section>
 
+      <section id="style">
+        <h2 data-i18n="opt_style"></h2>
+        <p class="help" data-i18n="opt_styleDesc"></p>
+        <form id="styleForm" autocomplete="off">
+          <label class="item">
+            <span data-i18n="instructions"></span>
+            <textarea id="instructions" rows="3" data-i18n-placeholder="instructionsPlaceholder"></textarea>
+          </label>
+          <label class="item">
+            <span data-i18n="glossary"></span>
+            <textarea id="glossary" rows="6" spellcheck="false" data-i18n-placeholder="glossaryPlaceholder"></textarea>
+            <small class="help" data-i18n="glossaryHelp"></small>
+          </label>
+          <div class="row">
+            <button id="saveStyle" class="btn primary" type="submit" data-i18n="save"></button>
+            <span id="styleResult" class="result" aria-live="polite"></span>
+          </div>
+        </form>
+      </section>
+
       <section>
         <h2 data-i18n="opt_auto"></h2>
         <label class="item switch-row">
@@ -99,6 +119,32 @@
           </form>
           <ul id="neverSites" class="chips"></ul>
         </div>
+      </section>
+
+      <section id="usage">
+        <div class="section-head">
+          <h2 data-i18n="opt_usage"></h2>
+          <select id="usageMonth" data-i18n-title="usageMonth"></select>
+        </div>
+        <p class="usage-total"><strong id="usageCost"></strong> <span id="usageTokens" class="muted"></span></p>
+        <div class="table-wrap">
+          <table id="usageTable" class="usage-table">
+            <thead>
+              <tr>
+                <th data-i18n="usageModel"></th>
+                <th data-i18n="usageRequests"></th>
+                <th data-i18n="usageInput"></th>
+                <th data-i18n="usageOutput"></th>
+                <th data-i18n="usageCost"></th>
+              </tr>
+            </thead>
+            <tbody id="usageRows"></tbody>
+          </table>
+        </div>
+        <p id="usageEmpty" class="muted" data-i18n="usageEmpty"></p>
+        <p id="usageCache" class="muted"></p>
+        <p id="usageHelp" class="help"></p>
+        <button id="resetUsage" class="btn danger" type="button" data-i18n="resetUsage"></button>
       </section>
 
       <section>

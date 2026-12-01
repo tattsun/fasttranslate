@@ -21,7 +21,9 @@ Manuelle Installation: Lade das ZIP unter [Releases](https://github.com/tattsun/
 
 - **Alt+A** — Seite übersetzen / Original anzeigen
 - **Alt+S** — markierten Text übersetzen
-- Im Popup der Symbolleiste wechselst du Sprache, Engine und Darstellung (Replace / Bilingual).
+- Im Popup der Symbolleiste wechselst du Sprache, Engine und Darstellung (Ersetzen / Zweisprachig).
+- Einstellungen → **Eigene Anweisungen und Glossar** — Ton oder Fachgebiet vorgeben und festlegen, wie Begriffe übersetzt werden (oder dass sie unübersetzt bleiben).
+- Einstellungen → **Nutzung** — Tokens und geschätzte Kosten pro Modell, nur auf deinem Gerät gezählt.
 
 ## Engines
 

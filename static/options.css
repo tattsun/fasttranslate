@@ -9,8 +9,13 @@
   --accent: #4f46e5;
   --ok: #15803d;
   --err: #b91c1c;
-  font: 14px/1.55 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  font: 14px/1.55 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
+/* CJK fonts per UI language (html[lang] is set from the browser's UI language). */
+:root:lang(ja) { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif; }
+:root:lang(zh-CN) { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; }
+:root:lang(zh-TW) { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif; }
+:root:lang(ko) { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #111113; --panel: #1a1a1e; --fg: #f4f4f5; --muted: #a1a1aa; --line: #2e2e33; --soft: #232327; --accent: #6366f1; --ok: #4ade80; --err: #f87171; }
 }
@@ -41,10 +46,12 @@ h3.sub { margin-top: 18px; color: var(--muted); font-weight: 600; }
 .warn { margin: 0; font-size: 12.5px; color: #b45309; }
 .card.custom { grid-column: 1 / -1; }
 input[type='url'] { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-width: 0; flex: 1; }
-input[type='text'], input[type='password'], select {
+input[type='text'], input[type='password'], select, textarea {
   font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-width: 0; flex: 1;
 }
-input:focus-visible, select:focus-visible, .btn:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+textarea { resize: vertical; line-height: 1.5; width: 100%; }
+#glossary { font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, .btn:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .model-label { display: flex; gap: 8px; align-items: center; flex: 1; color: var(--muted); font-size: 13px; }
 .actions .getkey { margin-left: auto; font-size: 12.5px; color: var(--accent); }
@@ -84,3 +91,19 @@ input[role='switch']:checked::after { transform: translateX(16px); }
 .shortcuts { list-style: none; padding: 0; margin: 8px 0 12px; display: grid; gap: 6px; }
 .shortcuts li { display: flex; justify-content: space-between; gap: 12px; }
 kbd { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 7px; border-radius: 6px; background: var(--soft); border: 1px solid var(--line); }
+
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.section-head h2 { margin: 0; }
+.section-head select { flex: 0 1 auto; }
+.usage-total { margin: 12px 0 8px; font-size: 13px; }
+.usage-total strong { font-size: 22px; letter-spacing: -0.02em; margin-right: 6px; }
+.table-wrap { overflow-x: auto; }
+.usage-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.usage-table th { text-align: right; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.usage-table td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.usage-table th:first-child, .usage-table td:first-child { text-align: left; white-space: normal; padding-left: 0; }
+.usage-table td:last-child, .usage-table th:last-child { padding-right: 0; }
+.usage-table .engine { color: var(--muted); font-size: 12px; }
+.usage-table tfoot td { font-weight: 700; border-bottom: 0; }
+#usageCache, #usageEmpty { margin: 10px 0 0; }
+#usageHelp { margin: 6px 0 12px; }

@@ -1,10 +1,14 @@
+import { parseGlossary } from '../shared/glossary';
 import { localize, send, t } from '../shared/i18n';
 import { LANGUAGES } from '../shared/languages';
 import type { KeyStatus } from '../shared/messages';
+import { costOf, PRICES_CHECKED } from '../shared/pricing';
 import {
   CUSTOM_ENDPOINT_PRESETS,
   getSettings,
   isInsecureRemote,
+  MAX_GLOSSARY,
+  MAX_INSTRUCTIONS,
   MODEL_ID_RE,
   normalizeBaseUrl,
   onSettingsChanged,
@@ -14,6 +18,16 @@ import {
   type ProviderId,
   type Settings,
 } from '../shared/settings';
+import {
+  formatTokens,
+  formatUsd,
+  getUsage,
+  monthKey,
+  onUsageChanged,
+  splitModelKey,
+  summarize,
+  type UsageData,
+} from '../shared/usage';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const PROVIDER_IDS = Object.keys(PROVIDERS) as ProviderId[];
@@ -187,6 +201,7 @@ function render(): void {
   $<HTMLInputElement>('showPill').checked = settings.showPill;
   $<HTMLInputElement>('autoAll').checked = settings.autoAllForeign;
   $<HTMLInputElement>('cacheEnabled').checked = settings.cacheEnabled;
+  renderStyle();
   document.querySelectorAll<HTMLInputElement>('input[name=keyStorage]').forEach((r) => (r.checked = r.value === settings.keyStorage));
 
   const auto = $('autoSites');
@@ -210,6 +225,127 @@ function render(): void {
   );
 }
 
+// ---------- custom instructions & glossary ----------
+
+/** Values last loaded from settings: a textarea still holding them has no unsaved edits. */
+let styleSynced = { instructions: '', glossary: '' };
+
+function styleDirty(): boolean {
+  return (
+    $<HTMLTextAreaElement>('instructions').value !== settings.customInstructions ||
+    $<HTMLTextAreaElement>('glossary').value !== settings.glossary
+  );
+}
+
+function setupStyle(): void {
+  const ins = $<HTMLTextAreaElement>('instructions');
+  const glo = $<HTMLTextAreaElement>('glossary');
+  ins.maxLength = MAX_INSTRUCTIONS;
+  glo.maxLength = MAX_GLOSSARY;
+  for (const el of [ins, glo]) {
+    el.addEventListener('input', () => {
+      $('styleResult').textContent = '';
+      $<HTMLButtonElement>('saveStyle').disabled = !styleDirty();
+    });
+  }
+  $('styleForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await updateSettings({ customInstructions: ins.value, glossary: glo.value });
+    const r = $('styleResult');
+    r.textContent = t('styleSaved', String(parseGlossary(glo.value).length));
+    r.className = 'result ok';
+  });
+}
+
+function renderStyle(): void {
+  const ins = $<HTMLTextAreaElement>('instructions');
+  const glo = $<HTMLTextAreaElement>('glossary');
+  // Never overwrite edits that have not been saved yet.
+  if (ins.value === styleSynced.instructions) ins.value = settings.customInstructions;
+  if (glo.value === styleSynced.glossary) glo.value = settings.glossary;
+  styleSynced = { instructions: settings.customInstructions, glossary: settings.glossary };
+  $<HTMLButtonElement>('saveStyle').disabled = !styleDirty();
+}
+
+// ---------- usage ----------
+
+const locale = chrome.i18n.getUILanguage();
+let usage: UsageData = { months: {} };
+let usageMonth = monthKey();
+
+function monthLabel(key: string): string {
+  const [y, m] = key.split('-').map(Number);
+  return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long' }).format(new Date(y!, m! - 1, 1));
+}
+
+function td(text: string, title?: string): HTMLTableCellElement {
+  const c = document.createElement('td');
+  c.textContent = text;
+  if (title) c.title = title;
+  return c;
+}
+
+function renderUsage(): void {
+  const months = [...new Set([monthKey(), ...Object.keys(usage.months)])].sort().reverse();
+  if (!months.includes(usageMonth)) usageMonth = months[0]!;
+  $<HTMLSelectElement>('usageMonth').replaceChildren(...months.map((m) => new Option(monthLabel(m), m, false, m === usageMonth)));
+
+  const month = usage.months[usageMonth];
+  const sum = summarize(month);
+  const num = new Intl.NumberFormat(locale);
+  $('usageCost').textContent = `≈ ${formatUsd(sum.cost, locale)}`;
+  $('usageTokens').textContent = t('usageTotals', [formatTokens(sum.tokens, locale), num.format(sum.req)]);
+
+  const rows = Object.entries(month?.models ?? {})
+    .map(([k, u]) => ({ ...splitModelKey(k), u, cost: costOf(splitModelKey(k).model, u.in, u.out) }))
+    .sort((a, b) => (b.cost ?? -1) - (a.cost ?? -1) || b.u.in + b.u.out - (a.u.in + a.u.out));
+  $('usageRows').replaceChildren(
+    ...rows.map(({ provider, model, u, cost }) => {
+      const tr = document.createElement('tr');
+      const name = document.createElement('td');
+      const engine = document.createElement('span');
+      engine.className = 'engine';
+      engine.textContent = provider === 'custom' ? t('short_custom') : PROVIDERS[provider].short;
+      name.append(document.createTextNode(`${model} `), engine);
+      // Some compatible servers do not report token counts.
+      const reported = u.in + u.out > 0;
+      tr.append(
+        name,
+        td(num.format(u.req)),
+        reported ? td(formatTokens(u.in, locale), num.format(u.in)) : td('—', t('usageNotReported')),
+        reported ? td(formatTokens(u.out, locale), num.format(u.out)) : td('—', t('usageNotReported')),
+        cost === null ? td('—', t('usageNoPrice')) : td(formatUsd(cost, locale)),
+      );
+      return tr;
+    }),
+  );
+  $('usageTable').hidden = !rows.length;
+  $('usageEmpty').hidden = rows.length > 0;
+
+  const seen = (month?.cached ?? 0) + (month?.translated ?? 0);
+  $('usageCache').hidden = !seen;
+  if (seen) {
+    $('usageCache').textContent = t('usageCache', [num.format(month!.cached), num.format(seen), String(Math.round((month!.cached / seen) * 100))]);
+  }
+  $<HTMLButtonElement>('resetUsage').disabled = !Object.keys(usage.months).length;
+}
+
+function setupUsage(): void {
+  $('usageHelp').textContent = t('usageHelp', monthLabel(PRICES_CHECKED));
+  $<HTMLSelectElement>('usageMonth').addEventListener('change', (e) => {
+    usageMonth = (e.target as HTMLSelectElement).value;
+    renderUsage();
+  });
+  $('resetUsage').addEventListener('click', async () => {
+    if (!confirm(t('resetUsageConfirm'))) return;
+    await send({ t: 'resetUsage' });
+  });
+  onUsageChanged((u) => {
+    usage = u;
+    renderUsage();
+  });
+}
+
 async function refreshCacheCount(): Promise<void> {
   const r = await send<number>({ t: 'cacheStats' });
   $('cacheCount').textContent = r.ok ? t('cacheCount', String(r.data)) : '';
@@ -222,6 +358,9 @@ async function init(): Promise<void> {
   const ks = await send<KeyStatus>({ t: 'keyStatus' });
   keys = ks.ok ? ks.data : null;
   buildCards();
+  setupStyle();
+  setupUsage();
+  usage = await getUsage();
 
   const target = $<HTMLSelectElement>('target');
   for (const l of LANGUAGES) target.add(new Option(`${l.native} — ${l.name}`, l.code));
@@ -308,6 +447,8 @@ async function init(): Promise<void> {
     render();
   });
   render();
+  renderUsage();
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   await refreshCacheCount();
 }
 

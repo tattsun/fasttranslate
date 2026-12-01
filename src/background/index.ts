@@ -15,6 +15,7 @@ import * as cache from './cache';
 import { AbortedError, TranslateError } from './providers';
 import { deleteApiKey, initSecrets, keyStatus, migrateKeyStorage, sanitizeKey, setApiKey } from './secrets';
 import { testProvider, translateBatch, translateSelection } from './translate';
+import { resetUsage } from './usage';
 
 declare const __FT_TEST__: boolean;
 
@@ -216,6 +217,9 @@ async function handle(req: RuntimeRequest, sender: chrome.runtime.MessageSender)
       return { ok: true, data: 0 };
     case 'cacheStats':
       return { ok: true, data: await cache.count() };
+    case 'resetUsage':
+      await resetUsage();
+      return { ok: true, data: null };
     case 'syncAutoTranslate':
       await syncAutoTranslate();
       return { ok: true, data: null };
