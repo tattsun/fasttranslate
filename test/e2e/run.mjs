@@ -330,6 +330,75 @@ try {
     await page.screenshot({ path: `${ART}/selection.png` });
   });
 
+  await step('the selection popup stays on screen and off the selection as the translation grows', async () => {
+    const source = 'Every route maps to a permission check, and anything unmapped is denied. '.repeat(8).trim();
+    // The popup lives in a closed shadow root, so read it through CDP (which pierces it).
+    const cdp = await ctx.newCDPSession(page);
+    const popup = async () => {
+      const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+      const find = (n) => {
+        const a = n.attributes ?? [];
+        for (let i = 0; i < a.length; i += 2) if (a[i] === 'class' && a[i + 1] === 'pop') return n;
+        for (const c of [...(n.children ?? []), ...(n.shadowRoots ?? [])]) {
+          const f = find(c);
+          if (f) return f;
+        }
+        return null;
+      };
+      const node = find(root);
+      if (!node) return null;
+      const { model } = await cdp.send('DOM.getBoxModel', { nodeId: node.nodeId });
+      const { outerHTML } = await cdp.send('DOM.getOuterHTML', { nodeId: node.nodeId });
+      const ys = model.border.filter((_, i) => i % 2 === 1);
+      return { top: Math.min(...ys), bottom: Math.max(...ys), html: outerHTML };
+    };
+    /** Selects `source` laid out with `css`, translates it and returns the popup box once complete. */
+    const translateAt = async (name, css) => {
+      const { sel, vh } = await page.evaluate(
+        ([t, css]) => {
+          document.getElementById('sel-box')?.remove();
+          const p = document.createElement('p');
+          p.id = 'sel-box';
+          p.setAttribute('translate', 'no');
+          p.style.cssText = `position:fixed;margin:0;background:#fff;${css}`;
+          p.textContent = t;
+          document.body.append(p);
+          const r = document.createRange();
+          r.selectNodeContents(p);
+          getSelection().removeAllRanges();
+          getSelection().addRange(r);
+          const { top, bottom } = r.getBoundingClientRect();
+          return { sel: { top, bottom }, vh: innerHeight };
+        },
+        [source, css],
+      );
+      await runOnTab(tabId, { t: 'selection' });
+      let box = null;
+      const deadline = Date.now() + 5000;
+      while (!box?.html.includes('denied.)') && Date.now() < deadline) {
+        await page.waitForTimeout(100);
+        box = await popup();
+      }
+      assert.ok(box?.html.includes('denied.)'), `${name}: the whole translation streamed in`);
+      assert.ok(box.top >= 0 && box.bottom <= vh, `${name}: popup ${box.top}–${box.bottom} fits the ${vh}px viewport`);
+      await page.screenshot({ path: `${ART}/selection-${name}.png` });
+      return { box, sel, vh };
+    };
+
+    // Near the bottom: opens above the selection and grows upward.
+    const low = await translateAt('bottom', 'left:20px;right:20px;bottom:24px;font:14px/1.5 sans-serif');
+    assert.ok(low.box.bottom <= low.sel.top, 'bottom: popup sits above the selection');
+
+    // A tall selection with too little room for a full popup on either side: capped below it.
+    const tall = await translateAt('tall', 'left:20px;top:60px;width:300px;font:14px/2.4 sans-serif');
+    assert.ok(tall.sel.top < 360 && tall.vh - tall.sel.bottom < 360, `tall: selection ${tall.sel.top}–${tall.sel.bottom} leaves no full-size room`);
+    assert.ok(tall.box.top >= tall.sel.bottom, 'tall: popup sits below the selection');
+
+    await cdp.detach();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => document.getElementById('sel-box').remove());
+  });
+
   await step('an invalid key surfaces an actionable error', async () => {
     const card = options.locator('.card[data-provider=anthropic]');
     await card.locator('input.key').fill('sk-ant-wrong-key-000000000000000000');

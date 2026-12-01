@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { applyBilingual, applyReplace, parseTagged, plainOf, revert } from '../../src/content/apply';
 import { scan } from '../../src/content/segmenter';
+import { placePopup, type PopupPlacement } from '../../src/content/ui';
 import type { Segment } from '../../src/content/types';
 
 function segmentsOf(html: string): Segment[] {
@@ -165,5 +166,51 @@ describe('applyBilingual', () => {
     expect(tr.getAttribute('lang')).toBe('ja');
     revert(applied);
     expect(p.innerHTML).toBe('This is a fairly long English sentence for testing.');
+  });
+});
+
+describe('placePopup', () => {
+  const W = 420;
+  /** Vertical extent of the popup once it has grown to its max height. */
+  const extent = (p: PopupPlacement, vh: number) =>
+    p.top !== undefined ? { top: p.top, bottom: p.top + p.maxHeight } : { top: vh - p.bottom! - p.maxHeight, bottom: vh - p.bottom! };
+
+  it('opens below the selection when there is room', () => {
+    expect(placePopup({ left: 100, top: 100, bottom: 120 }, W, 1200, 900)).toEqual({ left: 100, top: 128, maxHeight: 360 });
+  });
+
+  it('opens above a selection near the bottom, growing upward', () => {
+    const p = placePopup({ left: 100, top: 700, bottom: 720 }, W, 1200, 800);
+    expect(p).toEqual({ left: 100, bottom: 108, maxHeight: 360 });
+    expect(extent(p, 800).bottom).toBe(692); // stays clear of the selection
+  });
+
+  it('caps the height to the roomier side when neither side fits a full popup', () => {
+    // A tall selection in a short window: 202px free below, 49px above.
+    const p = placePopup({ left: 84, top: 65, bottom: 323 }, W, 866, 541);
+    expect(p).toEqual({ left: 84, top: 331, maxHeight: 202 });
+    expect(extent(p, 541).bottom).toBe(533);
+  });
+
+  it('covers the selection, pinned to the bottom, when it leaves no room on either side', () => {
+    expect(placePopup({ left: 0, top: 20, bottom: 780 }, W, 1200, 800)).toEqual({ left: 12, bottom: 8, maxHeight: 360 });
+  });
+
+  it('keeps the popup inside the viewport horizontally', () => {
+    expect(placePopup({ left: 1000, top: 100, bottom: 120 }, W, 1200, 900).left).toBe(1200 - W - 12);
+  });
+
+  it('never lets a fully grown popup leave the viewport', () => {
+    for (const vh of [300, 541, 760, 1080]) {
+      for (let top = -200; top < vh + 200; top += 17) {
+        for (const h of [0, 20, 120, 400, 2000]) {
+          const p = placePopup({ left: 10, top, bottom: top + h }, W, 1000, vh);
+          const e = extent(p, vh);
+          expect(e.top, `vh=${vh} top=${top} h=${h}`).toBeGreaterThanOrEqual(8);
+          expect(e.bottom, `vh=${vh} top=${top} h=${h}`).toBeLessThanOrEqual(vh - 8);
+          expect(p.maxHeight).toBeGreaterThan(0);
+        }
+      }
+    }
   });
 });
