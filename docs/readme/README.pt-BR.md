@@ -21,7 +21,9 @@ Instalação manual: baixe o zip em [Releases](https://github.com/tattsun/fasttr
 
 - **Alt+A** — traduzir a página / mostrar o original
 - **Alt+S** — traduzir o texto selecionado
-- O pop-up da barra de ferramentas alterna idioma, mecanismo e exibição (Replace / Bilingual).
+- O pop-up da barra de ferramentas alterna idioma, mecanismo e exibição (Substituir / Bilíngue).
+- Configurações → **Instruções personalizadas e glossário** — defina o tom ou o assunto e fixe como certos termos são traduzidos (ou mantenha-os sem tradução).
+- Configurações → **Uso** — tokens e custo estimado por modelo, contabilizados apenas no seu dispositivo.
 
 ## Mecanismos
 
