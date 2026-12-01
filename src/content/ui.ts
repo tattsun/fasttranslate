@@ -3,6 +3,14 @@
  * root so page CSS cannot restyle it and page scripts cannot read into it.
  * All dynamic content is set with textContent — never innerHTML.
  */
+
+/** Gap between the popup and the selection / viewport edge, in px. */
+const GAP = 8;
+/** Tallest the selection popup grows (also capped at 60% of the viewport height). */
+const POP_MAX_H = 360;
+/** With less room than this on both sides, the popup overlaps the selection instead. */
+const POP_MIN_H = 140;
+
 const STYLE = `
 :host { all: initial; position: fixed; inset: auto 0 0 auto; z-index: 2147483647; width: 0; height: 0; }
 * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif; }
@@ -29,7 +37,7 @@ button:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 1px; }
 button.x { padding: 4px 7px; background: transparent; opacity: .7; font-weight: 400; }
 button.x:hover { opacity: 1; background: rgba(255,255,255,.12); }
 .pop {
-  position: fixed; width: min(420px, calc(100vw - 24px)); max-height: min(360px, 60vh); display: flex; flex-direction: column;
+  position: fixed; width: min(420px, calc(100vw - 24px)); max-height: min(${POP_MAX_H}px, 60vh); display: flex; flex-direction: column;
   background: #fff; color: #18181b; border-radius: 12px; font-size: 14px; line-height: 1.6;
   box-shadow: 0 12px 40px rgba(0,0,0,.22), 0 0 0 1px rgba(0,0,0,.08);
 }
@@ -145,6 +153,42 @@ export interface SelectionPopup {
 
 let currentPop: { close: () => void } | null = null;
 
+export interface PopupPlacement {
+  left: number;
+  /** Exactly one of top/bottom is set: a popup anchored by `bottom` grows upward. */
+  top?: number;
+  bottom?: number;
+  maxHeight: number;
+}
+
+/**
+ * Where to put the selection popup. It opens as a one-line "Translating…" and grows as the
+ * translation streams in, so the side is chosen for the height it may grow to, not the height
+ * it has now: below the selection if that fits, else above it (anchored by its bottom edge, so
+ * it grows upward, away from the selection), else on the roomier side with its height capped to
+ * the room there. Only when neither side has usable room does it cover the selection.
+ */
+export function placePopup(
+  anchor: { left: number; top: number; bottom: number },
+  width: number,
+  vw: number,
+  vh: number,
+): PopupPlacement {
+  const cap = Math.min(POP_MAX_H, vh * 0.6);
+  const min = Math.min(cap, POP_MIN_H);
+  const left = Math.max(12, Math.min(anchor.left, vw - width - 12));
+  // Only the on-screen part of the selection matters (it may be partly scrolled away).
+  const top = Math.min(Math.max(anchor.top, 0), vh);
+  const bottom = Math.min(Math.max(anchor.bottom, 0), vh);
+  const below = vh - bottom - 2 * GAP;
+  const above = top - 2 * GAP;
+  if (below >= cap || (above < cap && below >= above && below >= min)) {
+    return { left, top: bottom + GAP, maxHeight: Math.min(cap, below) };
+  }
+  if (above >= min) return { left, bottom: vh - top + GAP, maxHeight: Math.min(cap, above) };
+  return { left, bottom: GAP, maxHeight: cap };
+}
+
 export function selectionPopup(anchor: DOMRect | null): SelectionPopup {
   currentPop?.close();
   const r = root();
@@ -160,15 +204,13 @@ export function selectionPopup(anchor: DOMRect | null): SelectionPopup {
   pop.append(body, bar);
   r.append(pop);
 
-  // Position next to the selection, flipping above it when there is no room below.
   const w = pop.offsetWidth;
-  const h = Math.min(pop.offsetHeight || 120, 360);
   const a = anchor && (anchor.width || anchor.height) ? anchor : new DOMRect(innerWidth / 2 - w / 2, innerHeight / 3, w, 0);
-  const left = Math.max(12, Math.min(a.left, innerWidth - w - 12));
-  const below = a.bottom + 8;
-  const top = below + h > innerHeight - 8 && a.top - h - 8 > 8 ? a.top - h - 8 : Math.min(below, innerHeight - h - 8);
-  pop.style.left = `${left}px`;
-  pop.style.top = `${Math.max(8, top)}px`;
+  const p = placePopup(a, w, innerWidth, innerHeight);
+  pop.style.left = `${p.left}px`;
+  if (p.top !== undefined) pop.style.top = `${p.top}px`;
+  else pop.style.bottom = `${p.bottom}px`;
+  pop.style.maxHeight = `${p.maxHeight}px`;
 
   let text = '';
   const api: SelectionPopup = {
