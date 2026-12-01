@@ -39,9 +39,11 @@ onSettingsChanged((next, prev) => {
 
 // ---------- install / startup ----------
 
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   const got = await chrome.storage.local.get('settings');
   if (!got['settings']) await chrome.storage.local.set({ settings: defaultSettings() });
+  // Nothing works until an engine is set up, so a fresh install starts on the settings page.
+  if (reason === chrome.runtime.OnInstalledReason.INSTALL) void chrome.runtime.openOptionsPage();
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'ft-page', title: chrome.i18n.getMessage('menuTranslatePage'), contexts: ['page'] });
     chrome.contextMenus.create({ id: 'ft-selection', title: chrome.i18n.getMessage('menuTranslateSelection'), contexts: ['selection'] });

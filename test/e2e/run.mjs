@@ -53,6 +53,19 @@ try {
   const runOnTab = (tabId, msg) => sw.evaluate(([id, m]) => globalThis.__ft.runOnTab(id, m), [tabId, msg]);
 
   console.log(`extension ${extId}`);
+
+  await step('a fresh install opens the settings page', async () => {
+    const url = `chrome-extension://${extId}/options.html`;
+    const deadline = Date.now() + 5000;
+    let opened;
+    while (!(opened = ctx.pages().find((p) => p.url() === url))) {
+      if (Date.now() > deadline) throw new Error(`not opened; tabs: ${ctx.pages().map((p) => p.url()).join(', ')}`);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    await opened.locator('.card[data-provider=anthropic]').waitFor();
+    await opened.close();
+  });
+
   const options = await ctx.newPage();
   await options.goto(`chrome-extension://${extId}/options.html`);
 
