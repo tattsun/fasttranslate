@@ -1,4 +1,5 @@
 import { languageFromLocale } from './languages';
+import { isRegister } from './registers';
 
 export type ProviderId = 'anthropic' | 'openai' | 'custom';
 export type DisplayMode = 'replace' | 'bilingual';
@@ -30,6 +31,8 @@ export interface Settings {
   customInstructions: string;
   /** One entry per line: "term = translation", or just "term" to keep it untranslated. See shared/glossary.ts. */
   glossary: string;
+  /** Sentence style per target language code (see shared/registers.ts); languages not listed use the default. */
+  registers: Record<string, string>;
 }
 
 export const MAX_INSTRUCTIONS = 2000;
@@ -129,6 +132,7 @@ export function defaultSettings(): Settings {
     showPill: true,
     customInstructions: '',
     glossary: '',
+    registers: {},
   };
 }
 
@@ -160,6 +164,10 @@ export function normalizeSettings(raw: unknown): Settings {
     showPill: r.showPill !== false,
     customInstructions: typeof r.customInstructions === 'string' ? r.customInstructions.slice(0, MAX_INSTRUCTIONS) : '',
     glossary: typeof r.glossary === 'string' ? r.glossary.slice(0, MAX_GLOSSARY) : '',
+    registers:
+      r.registers && typeof r.registers === 'object'
+        ? Object.fromEntries(Object.entries(r.registers).filter(([lang, id]) => isRegister(lang, id)))
+        : {},
   };
 }
 

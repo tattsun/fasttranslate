@@ -1,8 +1,9 @@
 import { parseGlossary } from '../shared/glossary';
 import { localize, send, t } from '../shared/i18n';
-import { LANGUAGES } from '../shared/languages';
+import { findLanguage, LANGUAGES } from '../shared/languages';
 import type { KeyStatus } from '../shared/messages';
 import { costOf, PRICES_CHECKED } from '../shared/pricing';
+import { NO_REGISTER, registerFor, registersOf } from '../shared/registers';
 import {
   CUSTOM_ENDPOINT_PRESETS,
   getSettings,
@@ -193,6 +194,7 @@ function render(): void {
     card.classList.toggle('selected', settings.provider === p);
   }
   $<HTMLSelectElement>('target').value = settings.targetLang;
+  renderRegister();
   document.querySelectorAll<HTMLButtonElement>('.seg button').forEach((b) =>
     b.setAttribute('aria-checked', String(b.dataset.mode === settings.displayMode)),
   );
@@ -223,6 +225,30 @@ function render(): void {
         )
       : [emptyChip()]),
   );
+}
+
+// ---------- sentence style (Japanese です・ます / である, Korean 합니다 / 해요 / 한다) ----------
+
+/** Target language the style picker was last built for. */
+let registerLang = '';
+
+function renderRegister(): void {
+  const lang = settings.targetLang;
+  const choices = registersOf(lang);
+  $('registerItem').hidden = !choices;
+  if (!choices) return;
+  const select = $<HTMLSelectElement>('register');
+  if (lang !== registerLang) {
+    registerLang = lang;
+    $('registerLabel').textContent = t('register', findLanguage(lang).native);
+    select.replaceChildren(...choices.options.map((o) => new Option(o.label, o.id)), new Option(t('registerNone'), NO_REGISTER));
+  }
+  select.value = registerFor(lang, settings.registers);
+}
+
+function setupRegister(): void {
+  const select = $<HTMLSelectElement>('register');
+  select.addEventListener('change', () => void updateSettings({ registers: { ...settings.registers, [registerLang]: select.value } }));
 }
 
 // ---------- custom instructions & glossary ----------
@@ -358,6 +384,7 @@ async function init(): Promise<void> {
   const ks = await send<KeyStatus>({ t: 'keyStatus' });
   keys = ks.ok ? ks.data : null;
   buildCards();
+  setupRegister();
   setupStyle();
   setupUsage();
   usage = await getUsage();

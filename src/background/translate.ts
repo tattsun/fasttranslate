@@ -1,4 +1,5 @@
 import { findLanguage } from '../shared/languages';
+import { NO_REGISTER, registerFor } from '../shared/registers';
 import type { Settings } from '../shared/settings';
 import * as cache from './cache';
 import { JsonObjectStream } from './jsonl';
@@ -11,6 +12,7 @@ import {
   preferencesFrom,
   preferencesKey,
   PROMPT_VERSION,
+  registerRule,
   selectionPrompt,
 } from './prompt';
 import { AbortedError, streamCompletion, TranslateError } from './providers';
@@ -92,6 +94,9 @@ export async function translateBatch(segs: string[], ctx: BatchContext): Promise
   const { apiKey, model, baseURL, cacheScope } = await endpoint(settings);
 
   const prefs = preferencesFrom(settings);
+  const register = registerFor(lang.code, settings.registers);
+  // Left out when unset, so languages without a sentence-style choice keep their cache keys.
+  const registerPart = register === NO_REGISTER ? [] : [`register=${register}`];
   const done = new Array<boolean>(segs.length).fill(false);
   const keys = settings.cacheEnabled
     ? await Promise.all(
@@ -99,7 +104,7 @@ export async function translateBatch(segs: string[], ctx: BatchContext): Promise
           // Only the preferences that can affect this segment are part of its key, so editing
           // the glossary re-translates just the text that contains the edited terms.
           const variant = preferencesKey(preferencesFor(prefs, [s]));
-          return cache.cacheKey(cacheScope, model, lang.code, PROMPT_VERSION, s, ...(variant ? [variant] : []));
+          return cache.cacheKey(cacheScope, model, lang.code, PROMPT_VERSION, s, ...registerPart, ...(variant ? [variant] : []));
         }),
       )
     : null;
@@ -132,7 +137,7 @@ export async function translateBatch(segs: string[], ctx: BatchContext): Promise
       model,
       apiKey,
       baseURL,
-      system: pagePrompt(lang.name, preferencesBlock(preferencesFor(prefs, sub), lang.name)),
+      system: pagePrompt(lang.name, preferencesBlock(preferencesFor(prefs, sub), lang.name), registerRule(lang.code, register)),
       user: pageUserMessage(sub),
       maxTokens: maxTokensFor(sub),
       signal: ctx.signal,
@@ -162,7 +167,7 @@ export async function translateSelection(
       model,
       apiKey,
       baseURL,
-      system: selectionPrompt(lang.name, preferencesBlock(prefs, lang.name)),
+      system: selectionPrompt(lang.name, preferencesBlock(prefs, lang.name), registerRule(lang.code, registerFor(lang.code, settings.registers))),
       user: text,
       maxTokens: Math.min(16_000, Math.ceil(text.length * 1.6) + 256),
       signal,

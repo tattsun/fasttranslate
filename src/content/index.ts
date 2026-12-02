@@ -5,6 +5,7 @@ import {
   type TabMessage,
   type TabStatus,
 } from '../shared/messages';
+import { registerFor } from '../shared/registers';
 import { getSettings, hostMatches, onSettingsChanged, type Settings } from '../shared/settings';
 import { applyBilingual, applyReplace, lastWrite, ourNodes, revert } from './apply';
 import { Kind, kindOf, hasBlockDescendant, nearestHost } from './dom';
@@ -69,7 +70,15 @@ class Controller implements SchedulerHost {
     const pageIsTarget = await pageIsInTarget(this.settings.targetLang);
     if (!this.active) return;
     const s = this.settings;
-    const key = [s.provider, s.customBaseUrl, s.models[s.provider], s.targetLang, s.customInstructions, s.glossary].join('\u0001');
+    const key = [
+      s.provider,
+      s.customBaseUrl,
+      s.models[s.provider],
+      s.targetLang,
+      registerFor(s.targetLang, s.registers),
+      s.customInstructions,
+      s.glossary,
+    ].join('\u0001');
     if (key !== this.memoKey) {
       this.memo.clear();
       this.memoKey = key;
@@ -128,6 +137,7 @@ class Controller implements SchedulerHost {
       next.models[next.provider] !== prev.models[prev.provider] ||
       next.customBaseUrl !== prev.customBaseUrl ||
       next.displayMode !== prev.displayMode ||
+      registerFor(next.targetLang, next.registers) !== registerFor(prev.targetLang, prev.registers) ||
       next.customInstructions !== prev.customInstructions ||
       next.glossary !== prev.glossary;
     if (relevant) void this.restart();

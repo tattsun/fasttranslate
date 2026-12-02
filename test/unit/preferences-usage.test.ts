@@ -1,7 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pagePrompt, preferencesBlock, preferencesFor, preferencesFrom, preferencesKey, selectionPrompt } from '../../src/background/prompt';
+import {
+  pagePrompt,
+  preferencesBlock,
+  preferencesFor,
+  preferencesFrom,
+  preferencesKey,
+  registerRule,
+  selectionPrompt,
+} from '../../src/background/prompt';
 import { parseGlossary, relevantEntries } from '../../src/shared/glossary';
 import { costOf, priceOf } from '../../src/shared/pricing';
+import { NO_REGISTER, registerFor } from '../../src/shared/registers';
 import { normalizeSettings } from '../../src/shared/settings';
 import { formatUsd, monthKey, normalizeUsage, summarize, USAGE_KEY } from '../../src/shared/usage';
 
@@ -68,6 +77,49 @@ describe('translation preferences', () => {
     const s = normalizeSettings({ customInstructions: 'x'.repeat(5000), glossary: 42 });
     expect(s.customInstructions.length).toBe(2000);
     expect(s.glossary).toBe('');
+  });
+});
+
+describe('sentence style', () => {
+  it('defaults to the polite style for Japanese and Korean, and to none elsewhere', () => {
+    expect(registerFor('ja', {})).toBe('polite');
+    expect(registerFor('ko', {})).toBe('formal');
+    expect(registerFor('en', {})).toBe(NO_REGISTER);
+    expect(registerFor('fr', { fr: 'plain' })).toBe(NO_REGISTER);
+  });
+
+  it('uses the stored choice, including "none", and ignores invalid ones', () => {
+    expect(registerFor('ja', { ja: 'plain' })).toBe('plain');
+    expect(registerFor('ja', { ja: NO_REGISTER })).toBe(NO_REGISTER);
+    expect(registerFor('ja', { ja: 'formal' })).toBe('polite'); // a Korean style
+    expect(registerFor('ko', { ja: 'plain' })).toBe('formal');
+  });
+
+  it('keeps only valid choices in stored settings', () => {
+    const raw = JSON.parse('{"registers": {"ja": "plain", "ko": "nope", "en": "plain", "__proto__": "plain", "toString": "none"}}');
+    expect(normalizeSettings(raw).registers).toEqual({ ja: 'plain' });
+    expect(normalizeSettings({ registers: 'ja' }).registers).toEqual({});
+    expect(normalizeSettings({}).registers).toEqual({});
+  });
+
+  it('pins the style in both prompts, and adds nothing when there is none', () => {
+    const ja = registerRule('ja', 'polite');
+    expect(ja).toContain('です/ます');
+    expect(registerRule('ja', 'plain')).toContain('だ/である');
+    expect(registerRule('ko', 'polite')).toContain('해요');
+    expect(registerRule('ja', NO_REGISTER)).toBe('');
+    expect(registerRule('en', NO_REGISTER)).toBe('');
+    expect(pagePrompt('Japanese', '', '')).toBe(pagePrompt('Japanese'));
+
+    const block = preferencesBlock(preferencesFrom({ customInstructions: 'Be brief.', glossary: '' }), 'Japanese');
+    const page = pagePrompt('Japanese', block, ja);
+    expect(page).toContain(`- ${ja}`);
+    expect(page).toContain('never switch styles between lines');
+    expect(page.endsWith(block)).toBe(true);
+    const selection = selectionPrompt('Japanese', block, ja);
+    expect(selection).toContain(ja);
+    expect(selection).not.toContain('separate requests');
+    expect(selection.endsWith(block)).toBe(true);
   });
 });
 
