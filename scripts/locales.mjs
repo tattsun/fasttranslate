@@ -101,6 +101,12 @@ export const MESSAGES = {
   notConfiguredSuffix: { en: ' (not set up)', ja: '（未設定）' },
   opt_translation: { en: 'Translation', ja: '翻訳' },
   defaultTarget: { en: 'Translate into', ja: '翻訳先の言語' },
+  register: { en: 'Sentence style ($1)', ja: '文体（$1）' },
+  registerHelp: {
+    en: 'Keeps sentence endings consistent across the whole page. With “Not specified”, the model or your custom instructions decide.',
+    ja: 'ページ全体で文末の調子をそろえます。「指定しない」にすると、モデルやカスタム指示にまかせます。',
+  },
+  registerNone: { en: 'Not specified', ja: '指定しない' },
   concurrency: { en: 'Parallel requests', ja: '並列リクエスト数' },
   concurrencyHelp: {
     en: 'Higher is faster on long pages but uses your rate limit faster.',
@@ -131,7 +137,7 @@ export const MESSAGES = {
   instructions: { en: 'Instructions for the translator', ja: '翻訳への指示' },
   instructionsPlaceholder: {
     en: 'e.g. Use a casual, friendly tone. Keep technical terms in English.',
-    ja: '例: です・ます調で。技術用語は無理にカタカナにせず英語のままに。',
+    ja: '例: 親しみやすい言い回しで。技術用語は無理にカタカナにせず英語のままに。',
   },
   glossary: { en: 'Glossary', ja: '用語集' },
   glossaryPlaceholder: { en: 'Kubernetes\nsource term = translation', ja: 'Kubernetes\npull request = プルリクエスト' },

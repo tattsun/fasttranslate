@@ -312,6 +312,31 @@ try {
     await options.locator('#saveStyle:disabled').waitFor();
   });
 
+  await step('Japanese sentence style is pinned in every request, and changing it re-translates an open page', async () => {
+    assert.ok(pageRequests().every((r) => r.body.system.includes('です/ます')), 'polite style by default');
+    await options.locator('#registerItem:not([hidden])').waitFor({ timeout: 3000 });
+    assert.equal(await options.locator('#registerLabel').textContent(), '文体（日本語）');
+    assert.equal(await options.locator('#register').inputValue(), 'polite');
+
+    await runOnTab(tabId, { t: 'start' });
+    await page.waitForFunction(() => document.getElementById('p1').textContent.startsWith('JA('), null, { timeout: 5000 });
+    const before = pageRequests().length;
+    await options.locator('#register').selectOption('plain');
+    const deadline = Date.now() + 5000;
+    while (!pageRequests().slice(before).length && Date.now() < deadline) await page.waitForTimeout(50);
+    const fresh = pageRequests().slice(before);
+    assert.ok(fresh.length > 0, 'the open page was re-translated (cached polite translations not reused)');
+    assert.ok(fresh.every((r) => r.body.system.includes('だ/である') && !r.body.system.includes('です/ます')));
+    await options.locator('#registerItem').screenshot({ path: `${ART}/options-register.png` });
+    await runOnTab(tabId, { t: 'stop' });
+
+    await setSettings({ targetLang: 'fr' });
+    await options.locator('#registerItem[hidden]').waitFor({ state: 'attached', timeout: 3000 });
+    await setSettings({ targetLang: 'ja', registers: {} });
+    await options.locator('#registerItem:not([hidden])').waitFor({ timeout: 3000 });
+    assert.equal(await options.locator('#register').inputValue(), 'polite');
+  });
+
   await step('bilingual mode shows the translation under the original', async () => {
     await setSettings({ displayMode: 'bilingual' });
     await runOnTab(tabId, { t: 'start' });
