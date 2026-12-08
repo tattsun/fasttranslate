@@ -437,6 +437,130 @@ try {
     await page.evaluate(() => document.getElementById('sel-box').remove());
   });
 
+  // The in-page UI lives in a closed shadow root; CDP pierces it.
+  const cdp = await ctx.newCDPSession(page);
+  /** First in-page node matching `test`: its HTML and the center of its box. */
+  const uiNode = async (test) => {
+    const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+    const find = (n) => {
+      if (test(n)) return n;
+      for (const c of [...(n.children ?? []), ...(n.shadowRoots ?? [])]) {
+        const f = find(c);
+        if (f) return f;
+      }
+      return null;
+    };
+    const node = find(root);
+    if (!node) return null;
+    const { outerHTML } = await cdp.send('DOM.getOuterHTML', { nodeId: node.nodeId });
+    const box = await cdp.send('DOM.getBoxModel', { nodeId: node.nodeId }).catch(() => null);
+    const q = box?.model.content;
+    return { html: outerHTML, center: q && { x: (q[0] + q[4]) / 2, y: (q[1] + q[5]) / 2 } };
+  };
+  const hasClass = (cls) => (n) => {
+    const a = n.attributes ?? [];
+    for (let i = 0; i < a.length; i += 2) if (a[i] === 'class' && a[i + 1].split(' ').includes(cls)) return true;
+    return false;
+  };
+  const until = async (what, fn, ms = 5000) => {
+    const deadline = Date.now() + ms;
+    for (;;) {
+      const v = await fn();
+      if (v) return v;
+      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+      await page.waitForTimeout(50);
+    }
+  };
+  const lastSelectionRequest = () => stats.anthropic.filter((r) => String(r.body.system).includes('Output only the translation')).at(-1);
+
+  await step('Alt+Shift+S replaces the selected text in place: only the selection, links kept, "Original" undoes it', async () => {
+    const cmd = (await sw.evaluate(() => chrome.commands.getAll())).find((c) => c.name === 'translate-selection-replace');
+    assert.equal(cmd?.shortcut, 'Alt+Shift+S');
+    await page.evaluate(() => {
+      scrollTo(0, 0);
+      window.__link = document.getElementById('link'); // the page was reloaded since it was first recorded
+      const p = document.getElementById('p1');
+      const r = document.createRange();
+      r.setStart(p.firstChild, 0); // "Read "
+      r.setEnd(p.childNodes[2], ' before'.length); // " before you run "
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+    });
+    const before = pageRequests().length;
+    await runOnTab(tabId, { t: 'selection', replace: true });
+    await page.waitForFunction(() => document.getElementById('p1').textContent.startsWith('JA('), null, { timeout: 5000 });
+    assert.deepEqual(
+      pageRequests().slice(before).flatMap((r) => r.body.messages[0].content.split('\n').map((l) => JSON.parse(l).t)),
+      ['Read <g0>the <g1>docs</g1></g0> before'],
+      'sent through the page pipeline, with markers',
+    );
+    assert.equal(await text(page, '#p1'), 'JA(Read the docs before) you run npm install.');
+    assert.ok(await page.evaluate(() => document.getElementById('link') === window.__link), 'link node identity preserved');
+    assert.equal(await page.locator('#link').getAttribute('href'), 'https://example.com/docs');
+    assert.equal(await text(page, '#link b'), 'docs');
+    assert.equal(await page.evaluate(() => getSelection().rangeCount), 0, 'the stale selection is cleared');
+
+    const pill = await until('the "replaced" badge', () => uiNode((n) => hasClass('pill')(n) && !hasClass('hidden')(n)));
+    assert.ok(pill.html.includes('訳文に置き換えました'), pill.html);
+    await page.screenshot({ path: `${ART}/replace-selection.png` });
+    await page.waitForTimeout(300); // badge fade-in
+    const undo = await uiNode((n) => n.nodeName === 'BUTTON' && (n.children ?? []).some((c) => c.nodeValue === '原文'));
+    await page.mouse.click(undo.center.x, undo.center.y);
+    await page.waitForFunction((o) => document.getElementById('p1').innerHTML === o, originals.p1, { timeout: 2000 });
+  });
+
+  await step('in a text field the translation is typed over the selection (undoable with Ctrl+Z)', async () => {
+    await page.evaluate(() => {
+      const ta = document.getElementById('ta');
+      window.__inputs = 0;
+      ta.addEventListener('input', () => window.__inputs++);
+      ta.focus();
+      ta.setSelectionRange(4, 8); // "this"
+    });
+    await runOnTab(tabId, { t: 'selection', replace: true });
+    await page.waitForFunction(() => document.getElementById('ta').value === 'Nor JA(this) textarea', null, { timeout: 5000 });
+    assert.equal(lastSelectionRequest().body.messages[0].content, 'this');
+    assert.ok(await page.evaluate(() => window.__inputs > 0), 'the page saw an input event');
+    await page.keyboard.press('Control+z');
+    assert.equal(await page.locator('#ta').inputValue(), 'Nor this textarea');
+  });
+
+  await step('in an editable area the translation is typed over the selection', async () => {
+    await page.evaluate(() => {
+      const ce = document.createElement('div');
+      ce.id = 'ce';
+      ce.contentEditable = 'true';
+      ce.innerHTML = '<p>Draft one.</p><p>Draft two.</p><p>Keep me.</p>';
+      document.getElementById('feed').append(ce);
+      ce.focus();
+      const r = document.createRange();
+      r.setStart(ce.children[0].firstChild, 0);
+      r.setEnd(ce.children[1].firstChild, 'Draft two.'.length);
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+    });
+    await runOnTab(tabId, { t: 'selection', replace: true });
+    await page.waitForFunction(() => document.getElementById('ce').textContent.includes('JA('), null, { timeout: 5000 });
+    assert.match(lastSelectionRequest().body.messages[0].content, /^Draft one\.\n+Draft two\.$/, 'paragraph breaks are sent');
+    const after = await page.evaluate(() => document.getElementById('ce').innerText.replace(/\s+/g, ' ').trim());
+    assert.equal(after, 'JA(Draft one. Draft two.) Keep me.');
+    await page.evaluate(() => document.getElementById('ce').remove());
+  });
+
+  await step('where nothing can be replaced (e.g. the selection is in a frame), the popup opens instead', async () => {
+    await page.evaluate(() => {
+      document.activeElement?.blur();
+      getSelection().removeAllRanges();
+    });
+    const before = stats.anthropic.length;
+    await runOnTab(tabId, { t: 'selection', replace: true, text: 'Text selected in a frame' });
+    await until('the popup', () => uiNode((n) => hasClass('pop')(n)).then((p) => p?.html.includes('JA(Text selected in a frame)')));
+    assert.equal(stats.anthropic.length, before + 1);
+    assert.equal(lastSelectionRequest().body.messages[0].content, 'Text selected in a frame');
+    await page.keyboard.press('Escape');
+  });
+  await cdp.detach();
+
   await step('an invalid key surfaces an actionable error', async () => {
     const card = options.locator('.card[data-provider=anthropic]');
     await card.locator('input.key').fill('sk-ant-wrong-key-000000000000000000');

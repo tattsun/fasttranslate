@@ -9,8 +9,10 @@ export const MESSAGES = {
   actionTitle: { en: 'FastTranslate', ja: 'FastTranslate' },
   cmdToggle: { en: 'Translate page / show original', ja: 'ページを翻訳 / 原文に戻す' },
   cmdSelection: { en: 'Translate selected text', ja: '選択したテキストを翻訳' },
+  cmdSelectionReplace: { en: 'Replace selected text with its translation', ja: '選択したテキストを訳文で置き換え' },
   menuTranslatePage: { en: 'Translate this page / show original', ja: 'このページを翻訳 / 原文に戻す' },
   menuTranslateSelection: { en: 'Translate “%s”', ja: '「%s」を翻訳' },
+  menuReplaceSelection: { en: 'Replace “%s” with its translation', ja: '「%s」を訳文で置き換え' },
 
   // popup
   settings: { en: 'Settings', ja: '設定' },
@@ -28,6 +30,7 @@ export const MESSAGES = {
   progressText: { en: '$1 / $2 translated', ja: '$1 / $2 件 翻訳済み' },
   progressDone: { en: 'Translated ($1)', ja: '翻訳済み（$1 件）' },
   shortcutHint: { en: 'Selection: $1 or right-click', ja: '選択範囲: $1 または右クリック' },
+  shortcutHintReplace: { en: 'Selection: $1 · Replace: $2', ja: '選択範囲: $1・置き換え: $2' },
   noShortcut: { en: 'not set', ja: '未設定' },
   keyNotSetSuffix: { en: ' (no key)', ja: '（キー未設定）' },
 
@@ -40,7 +43,12 @@ export const MESSAGES = {
   pillTranslating: { en: 'Translating… $1/$2', ja: '翻訳中… $1/$2' },
   pillDone: { en: 'Translated', ja: '翻訳しました' },
   pillDoneWithFailures: { en: 'Translated ($1 failed)', ja: '翻訳しました（$1 件失敗）' },
+  pillReplaced: { en: 'Replaced with the translation', ja: '訳文に置き換えました' },
   errNoKey: { en: 'API key is not set.', ja: 'APIキーが設定されていません。' },
+  errSelectionTooLong: {
+    en: 'The selection is too long to replace. Translate the whole page instead.',
+    ja: '選択範囲が長すぎて置き換えられません。ページ全体を翻訳してください。',
+  },
   err_auth: { en: 'The API key was rejected.', ja: 'APIキーが拒否されました。' },
   err_rate_limit: { en: 'Rate limit reached.', ja: 'レート制限に達しました。' },
   err_network: { en: 'Network error.', ja: 'ネットワークエラー。' },

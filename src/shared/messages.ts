@@ -39,7 +39,8 @@ export type TabMessage =
   | { t: 'stop' }
   | { t: 'toggle' }
   | { t: 'status' }
-  | { t: 'selection'; text?: string };
+  /** `text`: the selection as Chrome saw it (context menu), used when the page has none. `replace`: write the translation over the selection instead of showing a popup. */
+  | { t: 'selection'; text?: string; replace?: boolean };
 
 export interface TabStatus {
   active: boolean;

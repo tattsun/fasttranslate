@@ -5,8 +5,10 @@ export default {
   actionTitle: 'FastTranslate',
   cmdToggle: '翻譯網頁 / 顯示原文',
   cmdSelection: '翻譯選取的文字',
+  cmdSelectionReplace: '將選取的文字替換為譯文',
   menuTranslatePage: '翻譯這個網頁 / 顯示原文',
   menuTranslateSelection: '翻譯「%s」',
+  menuReplaceSelection: '將「%s」替換為譯文',
 
   // popup
   settings: '設定',
@@ -24,6 +26,7 @@ export default {
   progressText: '已翻譯 $1 / $2',
   progressDone: '已翻譯（$1 段）',
   shortcutHint: '翻譯選取文字：$1 或按右鍵',
+  shortcutHintReplace: '翻譯選取文字：$1 · 替換：$2',
   noShortcut: '未設定',
   keyNotSetSuffix: '（無金鑰）',
 
@@ -36,7 +39,9 @@ export default {
   pillTranslating: '翻譯中… $1/$2',
   pillDone: '翻譯完成',
   pillDoneWithFailures: '翻譯完成（$1 段失敗）',
+  pillReplaced: '已替換為譯文',
   errNoKey: '尚未設定 API 金鑰。',
+  errSelectionTooLong: '選取的內容過長，無法替換。請改為翻譯整個頁面。',
   err_auth: 'API 金鑰遭到拒絕。',
   err_rate_limit: '已達到速率限制。',
   err_network: '網路錯誤。',

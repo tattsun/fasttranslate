@@ -6,8 +6,10 @@ export default {
   actionTitle: 'FastTranslate',
   cmdToggle: 'Seite übersetzen / Original anzeigen',
   cmdSelection: 'Markierten Text übersetzen',
+  cmdSelectionReplace: 'Markierten Text durch die Übersetzung ersetzen',
   menuTranslatePage: 'Diese Seite übersetzen / Original anzeigen',
   menuTranslateSelection: '„%s“ übersetzen',
+  menuReplaceSelection: '„%s“ durch die Übersetzung ersetzen',
 
   // popup
   settings: 'Einstellungen',
@@ -25,6 +27,7 @@ export default {
   progressText: '$1 / $2 übersetzt',
   progressDone: 'Übersetzt ($1)',
   shortcutHint: 'Auswahl: $1 oder Rechtsklick',
+  shortcutHintReplace: 'Auswahl: $1 · Ersetzen: $2',
   noShortcut: 'nicht festgelegt',
   keyNotSetSuffix: ' (kein Schlüssel)',
 
@@ -37,7 +40,9 @@ export default {
   pillTranslating: 'Wird übersetzt… $1/$2',
   pillDone: 'Übersetzt',
   pillDoneWithFailures: 'Übersetzt ($1 fehlgeschlagen)',
+  pillReplaced: 'Durch die Übersetzung ersetzt',
   errNoKey: 'Kein API-Schlüssel festgelegt.',
+  errSelectionTooLong: 'Die Auswahl ist zu lang zum Ersetzen. Übersetze stattdessen die ganze Seite.',
   err_auth: 'Der API-Schlüssel wurde abgelehnt.',
   err_rate_limit: 'Ratenlimit erreicht.',
   err_network: 'Netzwerkfehler.',

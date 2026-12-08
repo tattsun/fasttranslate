@@ -26,6 +26,12 @@ export interface PElem {
   inner: PContainer | null;
 }
 
+/** The part of a text node a selection covers: data[start, end). */
+export interface Clip {
+  start: number;
+  end: number;
+}
+
 export interface Applied {
   originals: Map<Text, string>;
   written: Map<Text, string>;

@@ -21,6 +21,7 @@ Installation manuelle : téléchargez le zip depuis [Releases](https://github.co
 
 - **Alt+A** — traduire la page / afficher l’original
 - **Alt+S** — traduire le texte sélectionné
+- **Alt+Shift+S** — remplacer le texte sélectionné par sa traduction (aussi dans les champs de saisie)
 - La fenêtre de la barre d’outils permet de changer de langue, de moteur et d’affichage (Remplacer / Bilingue).
 - Paramètres → **Instructions personnalisées et glossaire** — précisez le ton ou le domaine, et fixez la traduction de certains termes (ou laissez-les non traduits).
 - Paramètres → **Consommation** — jetons et coût estimé par modèle, comptés uniquement sur votre appareil.

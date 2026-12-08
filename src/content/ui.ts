@@ -3,6 +3,9 @@
  * root so page CSS cannot restyle it and page scripts cannot read into it.
  * All dynamic content is set with textContent — never innerHTML.
  */
+import type { ErrorCode } from '../shared/messages';
+
+const msg = (key: string, subs?: string[]) => chrome.i18n.getMessage(key, subs) || key;
 
 /** Gap between the popup and the selection / viewport edge, in px. */
 const GAP = 8;
@@ -142,6 +145,18 @@ export function hidePill(): void {
 /** Show the pill again on the next explicit start. */
 export function resetPillDismissal(): void {
   dismissed = false;
+}
+
+/** Badge text for a failed request. */
+export function errorText(code: ErrorCode, message: string): string {
+  if (code === 'no_key') return msg('errNoKey');
+  return `${msg('err_' + code)}${message && code !== 'network' ? ' — ' + message : ''}`;
+}
+
+/** A button that opens the settings, for errors only a settings change can fix (no key, rejected key, bad model). */
+export function settingsFix(code: ErrorCode): Action | null {
+  if (!['no_key', 'auth', 'bad_request'].includes(code)) return null;
+  return { label: msg('openSettings'), onClick: () => void chrome.runtime.sendMessage({ t: 'openOptions' }) };
 }
 
 export interface SelectionPopup {

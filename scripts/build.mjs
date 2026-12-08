@@ -99,6 +99,7 @@ const manifest = {
   commands: {
     'toggle-translation': { suggested_key: { default: 'Alt+A' }, description: '__MSG_cmdToggle__' },
     'translate-selection': { suggested_key: { default: 'Alt+S' }, description: '__MSG_cmdSelection__' },
+    'translate-selection-replace': { suggested_key: { default: 'Alt+Shift+S' }, description: '__MSG_cmdSelectionReplace__' },
   },
   content_security_policy: {
     extension_pages: [

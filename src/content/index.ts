@@ -1,10 +1,4 @@
-import {
-  PORT_SELECTION,
-  type ErrorCode,
-  type SelectionResponse,
-  type TabMessage,
-  type TabStatus,
-} from '../shared/messages';
+import { type ErrorCode, type TabMessage, type TabStatus } from '../shared/messages';
 import { registerFor } from '../shared/registers';
 import { getSettings, hostMatches, onSettingsChanged, type Settings } from '../shared/settings';
 import { applyBilingual, applyReplace, lastWrite, ourNodes, revert } from './apply';
@@ -12,6 +6,7 @@ import { Kind, kindOf, hasBlockDescendant, nearestHost } from './dom';
 import { isAlreadyTarget, pageIsInTarget, scriptVerdict, type LangContext } from './lang';
 import { Scheduler, type SchedulerHost } from './scheduler';
 import { scan } from './segmenter';
+import { replaceSelection, translateSelection } from './selection';
 import type { Segment } from './types';
 import * as ui from './ui';
 
@@ -453,11 +448,8 @@ class Controller implements SchedulerHost {
     const original = { label: msg('showOriginal'), onClick: () => this.stop() };
     if (this.error) {
       const { code, message } = this.error;
-      const text = code === 'no_key' ? msg('errNoKey') : `${msg('err_' + code)}${message && code !== 'network' ? ' — ' + message : ''}`;
-      const fix = ['no_key', 'auth', 'bad_request'].includes(code)
-        ? { label: msg('openSettings'), onClick: () => void chrome.runtime.sendMessage({ t: 'openOptions' }) }
-        : { label: msg('retry'), onClick: () => this.retry() };
-      ui.showPill({ kind: 'error', text, actions: [fix] });
+      const fix = ui.settingsFix(code) ?? { label: msg('retry'), onClick: () => this.retry() };
+      ui.showPill({ kind: 'error', text: ui.errorText(code, message), actions: [fix] });
       return;
     }
     const { total, done, failed } = this.stats;
@@ -468,56 +460,6 @@ class Controller implements SchedulerHost {
       ui.showPill({ kind: 'done', text, actions: [original], autoHideMs: 2200 });
     }
   }
-}
-
-// ---- selection translation ----
-
-function selectedText(): { text: string; rect: DOMRect | null } {
-  const a = document.activeElement;
-  if (a instanceof HTMLTextAreaElement || (a instanceof HTMLInputElement && /^(text|search|url|email)$/.test(a.type))) {
-    const { selectionStart: s, selectionEnd: e } = a;
-    if (s !== null && e !== null && e > s) return { text: a.value.slice(s, e), rect: a.getBoundingClientRect() };
-  }
-  const sel = getSelection();
-  const text = sel?.toString() ?? '';
-  const rect = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
-  return { text, rect };
-}
-
-function translateSelection(hint?: string): void {
-  const picked = selectedText();
-  const text = (picked.text.trim() || hint?.trim() || '').slice(0, 6000);
-  if (!text) return;
-  const pop = ui.selectionPopup(picked.rect);
-  const port = chrome.runtime.connect({ name: PORT_SELECTION });
-  let out = '';
-  let finished = false;
-  port.onMessage.addListener((m: SelectionResponse) => {
-    if (m.t === 'delta') {
-      out += m.text;
-      pop.setText(out);
-    } else if (m.t === 'done') {
-      finished = true;
-      pop.done();
-      port.disconnect();
-    } else {
-      finished = true;
-      pop.setError(m.code === 'no_key' ? msg('errNoKey') : `${msg('err_' + m.code)} ${m.message}`.trim());
-      port.disconnect();
-    }
-  });
-  port.onDisconnect.addListener(() => {
-    if (!finished && !out) pop.setError(msg('err_network'));
-  });
-  pop.onClose = () => {
-    finished = true;
-    try {
-      port.disconnect();
-    } catch {
-      /* already closed */
-    }
-  };
-  port.postMessage({ t: 'sel', text });
 }
 
 // ---- boot ----
@@ -557,7 +499,8 @@ function boot(): void {
         void ctl.start().then(() => sendResponse(ctl.status()));
         return true;
       case 'selection':
-        translateSelection(m.text);
+        if (m.replace) void replaceSelection(m.text);
+        else translateSelection(m.text);
         sendResponse({ ok: true });
         return;
     }

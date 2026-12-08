@@ -47,6 +47,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'ft-page', title: chrome.i18n.getMessage('menuTranslatePage'), contexts: ['page'] });
     chrome.contextMenus.create({ id: 'ft-selection', title: chrome.i18n.getMessage('menuTranslateSelection'), contexts: ['selection'] });
+    chrome.contextMenus.create({ id: 'ft-selection-replace', title: chrome.i18n.getMessage('menuReplaceSelection'), contexts: ['selection'] });
   });
   await syncAutoTranslate();
   void cache.prune();
@@ -134,6 +135,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
   try {
     if (command === 'toggle-translation') await runOnTab(tabId, { t: 'toggle' });
     else if (command === 'translate-selection') await runOnTab(tabId, { t: 'selection' });
+    else if (command === 'translate-selection-replace') await runOnTab(tabId, { t: 'selection', replace: true });
   } catch {
     /* restricted page (chrome://, Web Store…) */
   }
@@ -144,6 +146,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   try {
     if (info.menuItemId === 'ft-page') await runOnTab(tab.id, { t: 'toggle' });
     else if (info.menuItemId === 'ft-selection') await runOnTab(tab.id, { t: 'selection', text: info.selectionText ?? '' });
+    else if (info.menuItemId === 'ft-selection-replace')
+      await runOnTab(tab.id, { t: 'selection', text: info.selectionText ?? '', replace: true });
   } catch {
     /* restricted page */
   }
