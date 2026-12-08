@@ -21,6 +21,7 @@ Instalación manual: descarga el zip desde [Releases](https://github.com/tattsun
 
 - **Alt+A** — traducir la página / ver el original
 - **Alt+S** — traducir el texto seleccionado
+- **Alt+Shift+S** — reemplazar el texto seleccionado por su traducción (también en campos de texto)
 - La ventana emergente de la barra de herramientas cambia el idioma, el motor y la vista (Reemplazar / Bilingüe).
 - Configuración → **Instrucciones personalizadas y glosario** — indica el tono o el tema, y fija cómo se traducen ciertos términos (o déjalos sin traducir).
 - Configuración → **Uso** — tokens y costo estimado por modelo, contabilizados solo en tu dispositivo.

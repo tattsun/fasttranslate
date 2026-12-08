@@ -5,8 +5,10 @@ export default {
   actionTitle: 'FastTranslate',
   cmdToggle: 'Traducir página / mostrar original',
   cmdSelection: 'Traducir texto seleccionado',
+  cmdSelectionReplace: 'Reemplazar el texto seleccionado por su traducción',
   menuTranslatePage: 'Traducir esta página / mostrar original',
   menuTranslateSelection: 'Traducir “%s”',
+  menuReplaceSelection: 'Reemplazar “%s” por su traducción',
 
   // popup
   settings: 'Configuración',
@@ -24,6 +26,7 @@ export default {
   progressText: '$1 / $2 traducidos',
   progressDone: 'Traducido ($1)',
   shortcutHint: 'Selección: $1 o clic derecho',
+  shortcutHintReplace: 'Selección: $1 · Reemplazar: $2',
   noShortcut: 'sin asignar',
   keyNotSetSuffix: ' (sin clave)',
 
@@ -36,7 +39,9 @@ export default {
   pillTranslating: 'Traduciendo… $1/$2',
   pillDone: 'Traducido',
   pillDoneWithFailures: 'Traducido ($1 con error)',
+  pillReplaced: 'Reemplazado por la traducción',
   errNoKey: 'No se ha configurado la clave de API.',
+  errSelectionTooLong: 'La selección es demasiado larga para reemplazarla. Traduce la página completa.',
   err_auth: 'Se ha rechazado la clave de API.',
   err_rate_limit: 'Se ha alcanzado el límite de solicitudes.',
   err_network: 'Error de red.',

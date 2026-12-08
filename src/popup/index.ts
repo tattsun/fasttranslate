@@ -52,11 +52,14 @@ async function init(): Promise<void> {
   const cmds = await chrome.commands.getAll();
   const toggleKey = cmds.find((c) => c.name === 'toggle-translation')?.shortcut;
   const selKey = cmds.find((c) => c.name === 'translate-selection')?.shortcut;
+  const replaceKey = cmds.find((c) => c.name === 'translate-selection-replace')?.shortcut;
   if (toggleKey) {
     $('shortcut').textContent = toggleKey;
     $('shortcut').hidden = false;
   }
-  $('hint').textContent = t('shortcutHint', selKey || t('noShortcut'));
+  $('hint').textContent = replaceKey
+    ? t('shortcutHintReplace', [selKey || t('noShortcut'), replaceKey])
+    : t('shortcutHint', selKey || t('noShortcut'));
 
   $('usage').addEventListener('click', () => void chrome.tabs.create({ url: chrome.runtime.getURL('options.html#usage') }));
   renderUsage(await getUsage());

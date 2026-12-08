@@ -148,7 +148,7 @@ export function buildSegment(host: ParentNode, run: Node[]): Segment | null {
   };
 }
 
-function preservesNewlines(el: Element): boolean {
+export function preservesNewlines(el: Element): boolean {
   try {
     const ws = getComputedStyle(el).whiteSpace;
     return ws.startsWith('pre') || ws === 'break-spaces';
@@ -160,12 +160,16 @@ function preservesNewlines(el: Element): boolean {
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ESC[c]!);
 
-export function serialize(c: PContainer, pre = false): string {
+/** @param text what of each text node to serialize (a selection covers only part of its first and last ones). */
+export function serialize(c: PContainer, pre = false, text: (t: Text) => string = (t) => t.data): string {
   let out = '';
   for (let s = 0; s < c.slots.length; s++) {
-    for (const t of c.slots[s]!) out += esc(pre ? t.data : t.data.replace(/\s+/g, ' '));
+    for (const t of c.slots[s]!) {
+      const v = text(t);
+      out += esc(pre ? v : v.replace(/\s+/g, ' '));
+    }
     const e = c.elems[s];
-    if (e) out += e.kind === 'x' ? `<x${e.id}/>` : `<g${e.id}>${serialize(e.inner!, pre)}</g${e.id}>`;
+    if (e) out += e.kind === 'x' ? `<x${e.id}/>` : `<g${e.id}>${serialize(e.inner!, pre, text)}</g${e.id}>`;
   }
   return out;
 }

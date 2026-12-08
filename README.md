@@ -21,6 +21,7 @@ Manual install: download the zip from [Releases](https://github.com/tattsun/fast
 
 - **Alt+A** — translate the page / show the original
 - **Alt+S** — translate the selected text
+- **Alt+Shift+S** — replace the selected text with its translation (works in text fields too)
 - The toolbar popup switches language, engine, and Replace / Bilingual display.
 - Settings → **Custom instructions & glossary** — set the tone or domain, and fix how terms are translated (or keep them untranslated).
 - Settings → **Usage** — tokens and estimated cost per model, counted only on your device.

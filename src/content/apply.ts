@@ -5,7 +5,7 @@
  * markers only; everything else is literal text that ends up in Text nodes.
  */
 import { reachableG } from './segmenter';
-import type { Applied, PContainer, Segment } from './types';
+import type { Applied, Clip, PContainer, PElem, Segment } from './types';
 
 export type TItem = { k: 't'; v: string } | { k: 'g'; id: number; c: TItem[] } | { k: 'x'; id: number };
 
@@ -78,9 +78,26 @@ export function plainOf(items: TItem[], x: (id: number) => string = () => ''): s
   return out;
 }
 
-function newApplied(seg: Segment): Applied {
+/** What applyReplace writes into: a page segment, or the selected part of a block (see selection.ts). */
+export interface ReplaceTarget {
+  root: PContainer;
+  elems: PElem[];
+  texts: Text[];
+  /** Text nodes only partly selected: just data[start, end) is translated and rewritten. */
+  clips?: ReadonlyMap<Text, Clip>;
+  /** Text inside a partly selected link or other formatting: gets its slot's text only when the slot has no other node. */
+  nested?: ReadonlySet<Text>;
+}
+
+/** The part of `t` a target translates. */
+export function textOf(t: Text, clips?: ReadonlyMap<Text, Clip>): string {
+  const c = clips?.get(t);
+  return c ? t.data.slice(c.start, c.end) : t.data;
+}
+
+function newApplied(texts: Text[]): Applied {
   const originals = new Map<Text, string>();
-  for (const t of seg.texts) originals.set(t, t.data);
+  for (const t of texts) originals.set(t, t.data);
   return { originals, written: new Map(), inserted: [], extra: null };
 }
 
@@ -117,7 +134,7 @@ function insertAt(c: PContainer, slot: number, node: Text): boolean {
  * @param strict when true, returns null if a formatting marker is missing
  *               (the caller re-requests the segment once).
  */
-export function applyReplace(seg: Segment, translation: string, strict: boolean): Applied | null {
+export function applyReplace(seg: ReplaceTarget, translation: string, strict: boolean): Applied | null {
   const items = parseTagged(translation);
   const slotText = new Map<PContainer, string[]>();
   const used = new Set<number>();
@@ -146,19 +163,24 @@ export function applyReplace(seg: Segment, translation: string, strict: boolean)
 
   if (strict && reachableG(seg.root).some((id) => !used.has(id))) return null;
 
-  const a = newApplied(seg);
+  const a = newApplied(seg.texts);
+  const view = (t: Text) => textOf(t, seg.clips);
+  const put = (t: Text, v: string) => {
+    const c = seg.clips?.get(t);
+    write(a, t, c ? t.data.slice(0, c.start) + v + t.data.slice(c.end) : v);
+  };
   for (const [c, texts] of slotText) {
     const last = c.slots.length - 1;
     c.slots.forEach((slot, s) => {
       let want = texts[s]!;
       if (c === seg.root && slot.length) {
         // Keep the run's outer whitespace so it does not glue onto neighbouring inline content.
-        if (s === 0 && /^\s/.test(slot[0]!.data) && !/^\s/.test(want)) want = ' ' + want;
-        if (s === last && /\s$/.test(slot[slot.length - 1]!.data) && !/\s$/.test(want)) want += ' ';
+        if (s === 0 && /^\s/.test(view(slot[0]!)) && !/^\s/.test(want)) want = ' ' + want;
+        if (s === last && /\s$/.test(view(slot[slot.length - 1]!)) && !/\s$/.test(want)) want += ' ';
       }
       if (slot.length) {
-        write(a, slot[0]!, want);
-        for (let i = 1; i < slot.length; i++) write(a, slot[i]!, '');
+        const main = slot.find((t) => !seg.nested?.has(t)) ?? slot[0]!;
+        for (const t of slot) put(t, t === main ? want : '');
       } else if (want) {
         const node = document.createTextNode(want);
         ourNodes.add(node);

@@ -5,8 +5,10 @@ export default {
   actionTitle: 'FastTranslate',
   cmdToggle: '페이지 번역 / 원문 보기',
   cmdSelection: '선택한 텍스트 번역',
+  cmdSelectionReplace: '선택한 텍스트를 번역문으로 바꾸기',
   menuTranslatePage: '이 페이지 번역 / 원문 보기',
   menuTranslateSelection: '“%s” 번역',
+  menuReplaceSelection: '“%s” 번역문으로 바꾸기',
 
   // popup
   settings: '설정',
@@ -24,6 +26,7 @@ export default {
   progressText: '$1 / $2개 번역됨',
   progressDone: '번역 완료($1개)',
   shortcutHint: '선택 영역: $1 또는 우클릭',
+  shortcutHintReplace: '선택 영역: $1 · 바꾸기: $2',
   noShortcut: '설정 안 됨',
   keyNotSetSuffix: ' (키 없음)',
 
@@ -36,7 +39,9 @@ export default {
   pillTranslating: '번역 중… $1/$2',
   pillDone: '번역 완료',
   pillDoneWithFailures: '번역 완료($1개 실패)',
+  pillReplaced: '번역문으로 바꿨습니다',
   errNoKey: 'API 키가 설정되지 않았습니다.',
+  errSelectionTooLong: '선택 영역이 너무 길어 바꿀 수 없습니다. 페이지 전체를 번역하세요.',
   err_auth: 'API 키가 거부되었습니다.',
   err_rate_limit: '요청 한도에 도달했습니다.',
   err_network: '네트워크 오류가 발생했습니다.',
