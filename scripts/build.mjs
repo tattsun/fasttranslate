@@ -3,17 +3,28 @@
 //   node scripts/build.mjs --dev      readable output + sourcemaps
 //   node scripts/build.mjs --test     e2e build: test hooks + access to the local fixture server, real APIs
 //   node scripts/build.mjs --mock     like --test, and API calls go to the local mock server
+// For the tests: --outdir <dir> builds somewhere else, --metafile <file> saves esbuild's metafiles.
 import { build } from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { parseArgs } from 'node:util';
 import { checkLocale, loadLocales } from './i18n.mjs';
+import { thirdPartyLicenses } from './licenses.mjs';
 import { MESSAGES } from './locales.mjs';
 
-const args = new Set(process.argv.slice(2));
+const { values: args } = parseArgs({
+  options: {
+    dev: { type: 'boolean' },
+    test: { type: 'boolean' },
+    mock: { type: 'boolean' },
+    outdir: { type: 'string' },
+    metafile: { type: 'string' },
+  },
+});
 const fixture = process.env.FT_FIXTURE_ORIGIN || 'http://127.0.0.1:8787';
-const mock = args.has('--mock') ? fixture : '';
-const test = args.has('--test') || !!mock;
-const dev = args.has('--dev') || test;
-const outdir = test ? 'dist-test' : 'dist';
+const mock = args.mock ? fixture : '';
+const test = args.test || !!mock;
+const dev = args.dev || test;
+const outdir = args.outdir ?? (test ? 'dist-test' : 'dist');
 const pkg = JSON.parse(await readFile('package.json', 'utf8'));
 // CI sets FT_VERSION from the release tag (v1.2.3 -> 1.2.3).
 const version = process.env.FT_VERSION || pkg.version;
@@ -28,7 +39,8 @@ const common = {
   sourcemap: dev ? 'inline' : false,
   target: 'chrome120',
   platform: 'browser',
-  legalComments: 'none',
+  legalComments: 'none', // the license texts go into THIRD_PARTY_LICENSES.txt instead
+  metafile: true,
   logLevel: 'warning',
   define: {
     __ANTHROPIC_BASE_URL__: JSON.stringify(mock ? `${mock}/anthropic` : ''),
@@ -37,11 +49,17 @@ const common = {
   },
 };
 
-await Promise.all([
+const builds = await Promise.all([
   build({ ...common, entryPoints: { background: 'src/background/index.ts' }, format: 'esm', outdir }),
   build({ ...common, entryPoints: { content: 'src/content/index.ts' }, format: 'iife', outdir }),
   build({ ...common, entryPoints: { popup: 'src/popup/index.ts', options: 'src/options/index.ts' }, format: 'esm', outdir }),
 ]);
+
+// licenses: ours, and those of the packages in the bundles
+const metafiles = builds.map((b) => b.metafile);
+await cp('LICENSE', `${outdir}/LICENSE`);
+await writeFile(`${outdir}/THIRD_PARTY_LICENSES.txt`, await thirdPartyLicenses(metafiles));
+if (args.metafile) await writeFile(args.metafile, JSON.stringify(metafiles));
 
 // static assets
 for (const f of ['popup.html', 'popup.css', 'options.html', 'options.css', 'content.css', 'icons']) {
