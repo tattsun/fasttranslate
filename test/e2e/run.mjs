@@ -117,7 +117,7 @@ try {
   const originals = await page.evaluate(() => {
     window.__link = document.getElementById('link');
     const o = {};
-    for (const id of ['p1', 'nav', 'mismatch', 'title', 'ja', 'pre', 'nt']) o[id] = document.getElementById(id).innerHTML;
+    for (const id of ['p1', 'nav', 'mismatch', 'order', 'title', 'ja', 'pre', 'nt']) o[id] = document.getElementById(id).innerHTML;
     return o;
   });
   const tabId = await sw.evaluate(async (origin) => (await chrome.tabs.query({ url: `${origin}/*` }))[0].id, ORIGIN);
@@ -163,6 +163,35 @@ try {
     await page.waitForFunction(() => document.getElementById('mismatch').textContent === 'JA(Click DROP-TAGS here to continue.)', null, { timeout: 5000 });
     assert.equal(sentTexts().filter((t) => t.includes('DROP-TAGS')).length, 2);
     assert.equal(await page.locator('#mlink').getAttribute('href'), '#');
+  });
+
+  await step('links and code move to where the translation has them, still work, and are not translated again', async () => {
+    const swapped = 'JA(SWAP Counter with useState today.)';
+    await page.waitForFunction((t) => document.getElementById('order').textContent === t, swapped, { timeout: 5000 });
+    assert.equal(await html(page, '#order'), 'JA(SWAP <a id="olink" href="#feed">Counter</a> with <code>useState</code> today.)');
+    await page.locator('#olink').click();
+    assert.equal(new URL(page.url()).hash, '#feed');
+    await page.evaluate(() => scrollTo(0, 0));
+    // Our own moves must not look like page changes, which would be re-translated after 430 ms.
+    await page.waitForTimeout(900);
+    assert.equal(await text(page, '#order'), swapped);
+    assert.equal(sentTexts().filter((t) => t.includes('SWAP')).length, 1);
+  });
+
+  await step('a page that re-renders around moved elements keeps its content and gets it translated', async () => {
+    // What a framework does with its references: insert before a node it knows, then remove one.
+    await page.evaluate(() => {
+      const p = document.getElementById('order');
+      window.__link2 = document.getElementById('olink');
+      const strong = Object.assign(document.createElement('b'), { id: 'added', textContent: 'big' });
+      p.insertBefore(strong, window.__link2);
+    });
+    await page.waitForFunction(() => document.getElementById('order').textContent === 'JA(SWAP Counter with biguseState today.)', null, { timeout: 5000 });
+    await page.evaluate(() => {
+      document.getElementById('added').remove();
+    });
+    await page.waitForFunction(() => document.getElementById('order').textContent === 'JA(SWAP Counter with useState today.)', null, { timeout: 5000 });
+    assert.ok(await page.evaluate(() => document.getElementById('olink') === window.__link2), 'link node identity preserved');
   });
 
   await step('content below the fold is not sent until scrolled near', async () => {
@@ -255,7 +284,7 @@ try {
 
   await step('"show original" restores the exact original DOM', async () => {
     await runOnTab(tabId, { t: 'toggle' });
-    for (const id of ['p1', 'nav', 'mismatch', 'title']) assert.equal(await html(page, `#${id}`), originals[id], `#${id} restored`);
+    for (const id of ['p1', 'nav', 'mismatch', 'order', 'title']) assert.equal(await html(page, `#${id}`), originals[id], `#${id} restored`);
     assert.equal(await page.locator('ft-trans').count(), 0);
   });
 
@@ -343,6 +372,8 @@ try {
     await page.locator('#p1 ft-trans').waitFor({ timeout: 5000 });
     assert.equal(await text(page, '#p1 ft-trans'), 'JA(Read the docs before you run npm install.)');
     assert.ok((await text(page, '#p1')).startsWith('Read the docs before you run npm install.'));
+    await page.locator('#order ft-trans').waitFor({ timeout: 5000 });
+    assert.equal(await html(page, '#order'), `${originals.order}<ft-trans lang="ja" translate="no" data-mode="block">JA(SWAP Counter with useState today.)</ft-trans>`);
     await page.screenshot({ path: `${ART}/bilingual.png` });
     await runOnTab(tabId, { t: 'stop' });
     assert.equal(await page.locator('ft-trans').count(), 0);
@@ -507,6 +538,24 @@ try {
     const undo = await uiNode((n) => n.nodeName === 'BUTTON' && (n.children ?? []).some((c) => c.nodeValue === '原文'));
     await page.mouse.click(undo.center.x, undo.center.y);
     await page.waitForFunction((o) => document.getElementById('p1').innerHTML === o, originals.p1, { timeout: 2000 });
+  });
+
+  await step('replacing part of a paragraph moves only what is selected, and undoes it exactly', async () => {
+    await page.evaluate(() => {
+      const p = document.getElementById('order');
+      const r = document.createRange();
+      r.setStart(p.firstChild, 0);
+      r.setEnd(p.lastChild, 0);
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+    });
+    await runOnTab(tabId, { t: 'selection', replace: true });
+    await page.waitForFunction(() => document.getElementById('order').textContent === 'JA(SWAP Counter with useState) today.', null, { timeout: 5000 });
+    await until('the "replaced" badge', () => uiNode((n) => hasClass('pill')(n) && !hasClass('hidden')(n)).then((p) => p?.html.includes('訳文に置き換えました')));
+    await page.waitForTimeout(300); // badge fade-in
+    const undo = await uiNode((n) => n.nodeName === 'BUTTON' && (n.children ?? []).some((c) => c.nodeValue === '原文'));
+    await page.mouse.click(undo.center.x, undo.center.y);
+    await page.waitForFunction((o) => document.getElementById('order').innerHTML === o, originals.order, { timeout: 2000 });
   });
 
   await step('in a text field the translation is typed over the selection (undoable with Ctrl+Z)', async () => {

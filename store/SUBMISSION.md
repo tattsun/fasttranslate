@@ -41,7 +41,7 @@ FAST
 • Repeated text and revisited pages come from a local cache — instant and free
 
 COMFORTABLE
-• The page stays intact: links, bold text, inline code and layout remain where they are
+• The page stays intact: links, bold text, inline code and layout are kept, in the word order of your language
 • Replace the text, or show the translation under the original (bilingual mode)
 • Alt+A translates the page, Alt+S translates the selected text, Alt+Shift+S replaces it with the translation; the right-click menu works too
 • Always translate chosen sites, or every page in a foreign language
@@ -75,7 +75,7 @@ FastTranslate は、選んだ AI モデルと自分の API キーで、Web ペ�
 ・同じ文や再訪問したページは端末内のキャッシュから即座に表示（API 料金もかかりません）
 
 快適
-・ページを壊しません。リンク・太字・インラインコード・レイアウトはそのまま
+・ページを壊しません。リンク・太字・インラインコード・レイアウトを保ち、語順だけ訳文に合わせます
 ・本文を置き換える表示と、原文の下に訳文を出す併記表示を切り替え可能
 ・Alt+A でページ翻訳、Alt+S で選択テキストを翻訳、Alt+Shift+S で選択テキストを訳文に置き換え。右クリックメニューからも使えます
 ・指定したサイトや、外国語のページを自動で翻訳

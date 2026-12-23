@@ -24,6 +24,11 @@ function getClient(apiKey: string): Anthropic {
   return cached.client;
 }
 
+/** Models that always think: "disabled" is an error, so they run at the lowest effort instead. */
+const ALWAYS_THINKS = /^claude-(opus-5-[56]|sonnet-5-6|fable|mythos)/;
+/** Added to max_tokens for those models: thinking counts towards it and must not cut a translation short. */
+const THINKING_ROOM = 1024;
+
 /**
  * Per-model latency tuning. Translation does not benefit from deliberation, so
  * thinking is switched off where the model allows it and effort is set to low.
@@ -31,21 +36,20 @@ function getClient(apiKey: string): Anthropic {
 function tuning(model: string): Pick<Anthropic.MessageCreateParamsStreaming, 'thinking' | 'output_config'> {
   if (/^claude-haiku-5/.test(model)) return { thinking: { type: 'disabled' }, output_config: { effort: 'low' } };
   if (/^claude-sonnet-5-5/.test(model)) return { thinking: { type: 'between_tools' }, output_config: { effort: 'low' } };
-  // Thinking cannot be disabled on these: lowest effort instead.
-  if (/^claude-(opus-5-5|fable|mythos)/.test(model)) return { output_config: { effort: 'low' } };
+  if (ALWAYS_THINKS.test(model)) return { output_config: { effort: 'low' } };
   if (/^claude-(opus-5|sonnet-5|opus-4-[678]|(opus|sonnet)-4-6)/.test(model))
     return { thinking: { type: 'disabled' }, output_config: { effort: 'low' } };
   return {}; // older models (e.g. claude-haiku-4-5): no thinking by default, no effort parameter
 }
 
 /** Models that support the server-side refusal fallback (beta). */
-const FALLBACK_MODELS = /^claude-(sonnet-5-5|opus-5-5|opus-5$|fable-5-[12])/;
+const FALLBACK_MODELS = /^claude-(sonnet-5-[56]|opus-5-[56]|opus-5$|fable-5-[12])/;
 
 export async function streamAnthropic(req: StreamRequest): Promise<StreamResult> {
   const client = getClient(req.apiKey);
   const params: Anthropic.MessageCreateParamsStreaming = {
     model: req.model,
-    max_tokens: req.maxTokens,
+    max_tokens: req.maxTokens + (ALWAYS_THINKS.test(req.model) ? THINKING_ROOM : 0),
     system: req.system,
     messages: [{ role: 'user', content: req.user }],
     stream: true,

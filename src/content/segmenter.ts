@@ -1,4 +1,4 @@
-import { hasBlockDescendant, Kind, kindOf, LETTER_RE } from './dom';
+import { hasBlockDescendant, isDecoration, Kind, kindOf, LETTER_RE } from './dom';
 import type { PContainer, PElem, Segment } from './types';
 
 const MAX_SOURCE = 12_000;
@@ -93,7 +93,6 @@ export function buildSegment(host: ParentNode, run: Node[]): Segment | null {
   }
   if (!any) return null;
 
-  const elems: PElem[] = [];
   const texts: Text[] = [];
   const make = (children: Iterable<Node>, el: Element | null): PContainer => {
     const c: PContainer = { el, slots: [[]], elems: [] };
@@ -105,23 +104,15 @@ export function buildSegment(host: ParentNode, run: Node[]): Segment | null {
       }
       if (n.nodeType !== Node.ELEMENT_NODE) continue;
       const e = n as Element;
-      const k = kindOf(e);
-      if (k === Kind.Ignore) continue;
-      const g = k === Kind.Inline && !e.shadowRoot && LETTER_RE.test(e.textContent ?? '');
-      const pe: PElem = { id: elems.length, kind: g ? 'g' : 'x', el: e, pos: c.elems.length, parent: c, inner: null };
-      elems.push(pe);
-      c.elems.push(pe);
-      c.slots.push([]);
-      if (g) pe.inner = make(Array.from(e.childNodes), e);
+      if (kindOf(e) === Kind.Ignore) continue;
+      const pe = addElem(c, e);
+      if (pe.kind === 'g') pe.inner = make(Array.from(e.childNodes), e);
     }
     return c;
   };
 
-  let root = make(run, null);
-  // A run that is just one formatting element (<li><a>Home</a></li>) needs no markup tokens.
-  while (root.elems.length === 1 && root.elems[0]!.kind === 'g' && root.slots.every((s) => s.every((t) => !t.data.trim()))) {
-    root = root.elems[0]!.inner!;
-  }
+  const root = unwrap(make(run, null), (t) => t.data);
+  const elems = numberElems(root);
 
   const block = host instanceof ShadowRoot ? host.host : (host as Element);
   const pre = texts.some((t) => /\S\n|\n\S/.test(t.data)) && preservesNewlines(block);
@@ -146,6 +137,60 @@ export function buildSegment(host: ParentNode, run: Node[]): Segment | null {
     fresh: false,
     attempts: 0,
   };
+}
+
+/**
+ * True for an inline element whose own words are translated (<gN>). Everything else in a run is an
+ * opaque item (<xN/>) whose content is never sent: code, icons, form fields, translate="no", and
+ * also a link or emphasis around nothing but such items.
+ */
+export function isFormatting(e: Element): boolean {
+  if (kindOf(e) !== Kind.Inline || e.shadowRoot) return false;
+  for (let n = e.firstChild; n; n = n.nextSibling) {
+    if (n.nodeType === Node.TEXT_NODE ? LETTER_RE.test((n as Text).data) : n.nodeType === Node.ELEMENT_NODE && isFormatting(n as Element)) return true;
+  }
+  return false;
+}
+
+/** Appends `e` to a container, followed by an empty slot for the text after it. */
+export function addElem(c: PContainer, e: Element): PElem {
+  const pe: PElem = { id: -1, kind: isFormatting(e) ? 'g' : 'x', el: e, pos: c.elems.length, parent: c, inner: null };
+  c.elems.push(pe);
+  c.slots.push([]);
+  return pe;
+}
+
+/**
+ * Leaves out what needs no markup tokens. Icons and line breaks at either end of a run stay where
+ * they are (a model that sees <x0/> there takes it for the first code item), and of a run that is
+ * just one formatting element (<li><a>Home</a></li>) only the inside is used.
+ */
+export function unwrap(root: PContainer, text: (t: Text) => string): PContainer {
+  const blank = (slot: Text[]) => slot.every((t) => !text(t).trim());
+  for (;;) {
+    const { slots, elems } = root;
+    while (elems.length && blank(slots[0]!) && isDecoration(elems[0]!.el)) {
+      slots.shift();
+      elems.shift();
+    }
+    while (elems.length && blank(slots[elems.length]!) && isDecoration(elems[elems.length - 1]!.el)) {
+      slots.pop();
+      elems.pop();
+    }
+    elems.forEach((e, i) => (e.pos = i));
+    if (elems.length !== 1 || elems[0]!.kind !== 'g' || !slots.every(blank)) return root;
+    root = elems[0]!.inner!;
+  }
+}
+
+/** Numbers the elements in reading order, from 0. The result is indexed by that number. */
+export function numberElems(c: PContainer, out: PElem[] = []): PElem[] {
+  for (const e of c.elems) {
+    e.id = out.length;
+    out.push(e);
+    if (e.inner) numberElems(e.inner, out);
+  }
+  return out;
 }
 
 export function preservesNewlines(el: Element): boolean {
@@ -181,17 +226,6 @@ export function plainText(c: PContainer): string {
     const e = c.elems[s];
     if (e?.kind === 'g') out += plainText(e.inner!);
     else if (e?.el.localName === 'br') out += ' ';
-  }
-  return out;
-}
-
-/** Ids of all g elements reachable from a container (the ones the translation must keep). */
-export function reachableG(c: PContainer, out: number[] = []): number[] {
-  for (const e of c.elems) {
-    if (e.kind === 'g') {
-      out.push(e.id);
-      reachableG(e.inner!, out);
-    }
   }
   return out;
 }

@@ -3,11 +3,12 @@
  *
  * In place on a page, it works like page translation in Replace mode: the selected inline
  * content of each block is serialized with the same <gN>/<xN/> markers, translated through the
- * page pipeline (cache, glossary, sentence style) and written back into the existing text
- * nodes. Only the selected part of the first and last text node changes, links and formatting
- * stay, and "Original" on the badge undoes it exactly. In a text field or an editable area the
- * translation is typed over the selection with the browser's insert command instead, so the
- * page's editor sees an ordinary edit and Ctrl+Z undoes it.
+ * page pipeline (cache, glossary, sentence style) and written back into the existing nodes.
+ * Only the selected part of the first and last text node changes, links and formatting stay
+ * (in the order the translation needs), and "Original" on the badge undoes it exactly. In a
+ * text field or an editable area the translation is typed over the selection with the
+ * browser's insert command instead, so the page's editor sees an ordinary edit and Ctrl+Z
+ * undoes it.
  */
 import {
   PORT_SELECTION,
@@ -21,8 +22,8 @@ import {
 import { getSettings, type Settings } from '../shared/settings';
 import { applyReplace, revert, textOf, type ReplaceTarget } from './apply';
 import { hasBlockDescendant, Kind, kindOf, LETTER_RE } from './dom';
-import { preservesNewlines, serialize } from './segmenter';
-import type { Applied, Clip, PContainer, PElem } from './types';
+import { addElem, numberElems, preservesNewlines, serialize, unwrap } from './segmenter';
+import type { Applied, Clip, PContainer } from './types';
 import * as ui from './ui';
 
 const msg = (key: string, subs?: string[]) => chrome.i18n.getMessage(key, subs) || key;
@@ -133,7 +134,6 @@ export function selectionRuns(range: Range): SelectionRun[] {
 }
 
 function buildRun(host: Element, run: Node[], range: Range): SelectionRun | null {
-  const elems: PElem[] = [];
   const texts: Text[] = [];
   const clips = new Map<Text, Clip>();
   const nested = new Set<Text>();
@@ -160,26 +160,20 @@ function buildRun(host: Element, run: Node[], range: Range): SelectionRun | null
         fill(c, Array.from(e.childNodes), true);
         continue;
       }
-      const g = k === Kind.Inline && !e.shadowRoot && LETTER_RE.test(e.textContent ?? '');
-      const pe: PElem = { id: elems.length, kind: g ? 'g' : 'x', el: e, pos: c.elems.length, parent: c, inner: null };
-      elems.push(pe);
-      c.elems.push(pe);
-      c.slots.push([]);
-      if (g) {
+      const pe = addElem(c, e);
+      if (pe.kind === 'g') {
         pe.inner = { el: e, slots: [[]], elems: [] };
         fill(pe.inner, Array.from(e.childNodes), false);
       }
     }
   };
 
-  let root: PContainer = { el: null, slots: [[]], elems: [] };
-  fill(root, run, false);
+  const all: PContainer = { el: null, slots: [[]], elems: [] };
+  fill(all, run, false);
   const view = (t: Text) => textOf(t, clips);
   if (!texts.some((t) => LETTER_RE.test(view(t)))) return null;
-  // A selection that is just one link or bold phrase needs no markers.
-  while (root.elems.length === 1 && root.elems[0]!.kind === 'g' && root.slots.every((s) => s.every((t) => !view(t).trim()))) {
-    root = root.elems[0]!.inner!;
-  }
+  const root = unwrap(all, view);
+  const elems = numberElems(root);
   const pre = texts.some((t) => /\S\n|\n\S/.test(view(t))) && preservesNewlines(host);
   let source = serialize(root, pre, view);
   if (!pre) source = source.replace(/ {2,}/g, ' ');
@@ -187,10 +181,13 @@ function buildRun(host: Element, run: Node[], range: Range): SelectionRun | null
   return { root, elems, texts, clips, nested, snapshot: new Map(texts.map((t) => [t, t.data])), source };
 }
 
-/** False once the page has changed any of the run's text since the selection was read. */
+/** False once the page has changed any of the run's text or the order of its elements since the selection was read. */
 export function intact(run: SelectionRun): boolean {
   for (const [t, v] of run.snapshot) if (!t.isConnected || t.data !== v) return false;
-  return true;
+  return run.elems.every(({ el }, i) => {
+    const prev = run.elems[i - 1]?.el;
+    return el.isConnected && (!prev || (prev.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+  });
 }
 
 // ---- translation requests ----

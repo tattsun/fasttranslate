@@ -132,7 +132,9 @@ describe('pricing', () => {
     expect(priceOf('gpt-4o-mini')).toEqual([0.15, 0.6]);
     expect(priceOf('anthropic/claude-sonnet-5-5')).toEqual([2, 10]);
     expect(priceOf('gemma3:12b')).toBeNull();
-    expect(priceOf('claude-opus-5-6')).toBeNull(); // unknown future model: no guess
+    expect(priceOf('claude-opus-5-6')).toEqual([4, 20]);
+    expect(priceOf('claude-sonnet-5-6')).toEqual([2, 10]);
+    expect(priceOf('claude-opus-9')).toBeNull(); // unknown future model: no guess
   });
   it('computes cost per million tokens', () => {
     expect(costOf('claude-sonnet-5-5', 1_000_000, 100_000)).toBeCloseTo(3);

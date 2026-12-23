@@ -12,6 +12,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Fake "translation": wraps text in JA(…), keeping markup tokens. */
 function fakeTranslate(t, attempt) {
+  // Another word order: the first and the last code item or link trade places.
+  if (t.includes('SWAP')) return `JA(${t.replace(/(<x\d+\/>|<g(\d+)>.*?<\/g\2>)(.*)(<x\d+\/>|<g(\d+)>.*?<\/g\5>)/, '$4$3$1')})`;
   if (t.includes('DROP-TAGS') && attempt === 1) return `JA(${t.replace(/<\/?[gx]\d+\/?>/g, '')})`;
   return `JA(${t})`;
 }
