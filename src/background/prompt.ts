@@ -2,7 +2,7 @@ import { parseGlossary, relevantEntries, type GlossaryEntry } from '../shared/gl
 import { NO_REGISTER } from '../shared/registers';
 
 /** Bump when the prompt changes in a way that should invalidate cached translations. */
-export const PROMPT_VERSION = '1';
+export const PROMPT_VERSION = '2';
 
 /** What the user asked for in the settings (custom instructions + glossary). */
 export interface Preferences {
@@ -68,7 +68,7 @@ Output: JSON Lines only. For every input line output exactly one line {"i": <sam
 
 Rules:
 - Translate naturally and accurately, the way a skilled native ${targetName} translator would localize this kind of web content. Keep the tone and register. Each line is a separate piece of the same page; keep terminology consistent across lines.${register ? `\n- ${register} The page is translated in many separate requests that must read as one text, so never switch styles between lines.` : ''}
-- Markup tokens: <g1>...</g1> wrap formatted or linked text and <x2/> marks an embedded item such as an icon, image or code. Keep every token exactly once, with the same number, in the same order as in the source, around the corresponding translated words. Rephrase if needed to keep the order. Never invent tokens.
+- Markup tokens: <g1>...</g1> wrap formatted or linked text and <x2/> marks an embedded item such as an icon, image or code. Keep every token exactly once, with the same number, around or in place of the same thing as in the source. Put each one where the ${targetName} sentence needs it: their order may differ from the source. Never invent or renumber tokens.
 - The text is HTML-escaped (&lt; &gt; &amp;). Keep such escapes as they are.
 - Keep URLs, e-mail addresses, code, file names, numbers and product names unchanged.
 - If a line is already in ${targetName}, or is not translatable (code, IDs, symbols only), output its text unchanged.

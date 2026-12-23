@@ -1,10 +1,14 @@
+import type { Move } from './siblings';
+
 /**
  * A segment is one translatable run of inline content inside a block, e.g. the
  * text of a <p> including its links and bold text. Its structure is kept as a
- * tree of containers so translations can be written back WITHOUT moving or
- * removing any page node: only text node values change (and, if needed, new
- * text nodes are inserted). That keeps framework-managed DOM (React, Vue…)
- * intact and makes every change exactly reversible.
+ * tree of containers so translations can be written back into the page's own
+ * nodes: text node values change, elements trade places with their siblings
+ * where the translation needs another word order, and new text nodes are
+ * inserted if needed. No page node is ever removed, recreated or given another
+ * parent. That keeps links, listeners and framework-managed DOM (React, Vue…)
+ * working and makes every change exactly reversible.
  */
 export interface PContainer {
   /** The element whose children this describes (null for the top-level run). */
@@ -15,7 +19,7 @@ export interface PContainer {
 }
 
 export interface PElem {
-  /** Placeholder number used in the serialized source (<gN> / <xN/>). */
+  /** Placeholder number used in the serialized source (<gN> / <xN/>): the index in the segment's `elems`. */
   id: number;
   /** g = translatable formatting element, x = opaque item kept as-is. */
   kind: 'g' | 'x';
@@ -36,6 +40,7 @@ export interface Applied {
   originals: Map<Text, string>;
   written: Map<Text, string>;
   inserted: Text[];
+  moves: Move[];
   extra: Element | null;
 }
 

@@ -21,6 +21,9 @@ const OPAQUE = new Set([
   'img', 'br', 'wbr', 'code', 'kbd', 'samp', 'var', 'tt', 'svg', 'math', 'input', 'select', 'textarea',
   'canvas', 'video', 'audio', 'iframe', 'object', 'embed', 'picture', 'meter', 'progress',
 ]);
+const CODE = new Set(['code', 'kbd', 'samp', 'var', 'tt']);
+const EMPHASIS = new Set(['abbr', 'acronym', 'b', 'cite', 'dfn', 'em', 'i', 'mark', 'small', 'strong', 'u']);
+const DECORATION = new Set(['img', 'br', 'wbr', 'svg', 'picture', 'canvas']);
 const INLINE = new Set([
   'a', 'abbr', 'acronym', 'b', 'bdi', 'bdo', 'big', 'button', 'cite', 'data', 'del', 'dfn', 'em', 'font',
   'i', 'ins', 'label', 'mark', 'q', 'ruby', 's', 'small', 'span', 'strike', 'strong', 'sub', 'sup', 'time',
@@ -45,6 +48,20 @@ export function kindOf(el: Element): Kind {
   if (OPAQUE.has(name)) return Kind.Opaque;
   if (INLINE.has(name)) return Kind.Inline;
   return Kind.Block;
+}
+
+export function isCode(el: Element): boolean {
+  return CODE.has(el.localName);
+}
+
+/** True for formatting that only changes how its words look, unlike a link or a button. */
+export function isEmphasis(el: Element): boolean {
+  return EMPHASIS.has(el.localName);
+}
+
+/** True for line breaks, images and icons: items a sentence reads the same without. */
+export function isDecoration(el: Element): boolean {
+  return DECORATION.has(el.localName) || (INLINE.has(el.localName) && !/\S/.test(el.textContent ?? ''));
 }
 
 /** True when an inline element contains block-level content (e.g. <a><div>…</div></a>). */

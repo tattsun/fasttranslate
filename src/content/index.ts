@@ -7,6 +7,7 @@ import { isAlreadyTarget, pageIsInTarget, scriptVerdict, type LangContext } from
 import { Scheduler, type SchedulerHost } from './scheduler';
 import { scan } from './segmenter';
 import { replaceSelection, translateSelection } from './selection';
+import { takeOwnMoves } from './siblings';
 import type { Segment } from './types';
 import * as ui from './ui';
 
@@ -22,6 +23,13 @@ function getOrCreate<K extends object, V>(map: WeakMap<K, Set<V>>, key: K): Set<
   let s = map.get(key);
   if (!s) map.set(key, (s = new Set()));
   return s;
+}
+
+/** A segment's elements, including the ones around all of it (the link in <li><a>Home</a></li>). */
+function elementsOf(seg: Segment): Element[] {
+  const out = seg.elems.map((e) => e.el);
+  for (let e = seg.root.el; e && e !== seg.host; e = e.parentElement) out.push(e);
+  return out;
 }
 
 class Controller implements SchedulerHost {
@@ -86,6 +94,7 @@ class Controller implements SchedulerHost {
     this.io = new IntersectionObserver((e) => this.onIntersect(e), { rootMargin: '75% 0px 75% 0px' });
     this.mo = new MutationObserver((r) => this.onMutations(r));
     const body = document.body ?? document.documentElement;
+    takeOwnMoves(); // made while nobody was watching (replaced selections)
     this.mo.observe(body, { childList: true, subtree: true, characterData: true });
     this.scanRoot(body);
     this.gcTimer = setInterval(() => this.gc(), 20_000);
@@ -94,6 +103,7 @@ class Controller implements SchedulerHost {
 
   stop(): void {
     if (!this.active) return;
+    if (this.mo) this.onMutations(this.mo.takeRecords()); // what the page did up to now
     this.active = false;
     this.io?.disconnect();
     this.mo?.disconnect();
@@ -175,7 +185,7 @@ class Controller implements SchedulerHost {
   private register(seg: Segment): void {
     this.segs.add(seg);
     for (const t of seg.texts) this.byText.set(t, seg);
-    for (const e of seg.elems) this.byElem.set(e.el, seg);
+    for (const e of elementsOf(seg)) this.byElem.set(e, seg);
     getOrCreate(this.byHost, seg.host).add(seg);
     const set = getOrCreate(this.byBlock, seg.block);
     set.add(seg);
@@ -186,7 +196,7 @@ class Controller implements SchedulerHost {
   private unregister(seg: Segment): void {
     this.segs.delete(seg);
     for (const t of seg.texts) if (this.byText.get(t) === seg) this.byText.delete(t);
-    for (const e of seg.elems) if (this.byElem.get(e.el) === seg) this.byElem.delete(e.el);
+    for (const e of elementsOf(seg)) if (this.byElem.get(e) === seg) this.byElem.delete(e);
     this.byHost.get(seg.host)?.delete(seg);
     const set = this.byBlock.get(seg.block);
     set?.delete(seg);
@@ -198,9 +208,9 @@ class Controller implements SchedulerHost {
   }
 
   /** The page changed this segment's DOM: undo our part and forget it (it will be rescanned). */
-  private invalidate(seg: Segment): void {
+  private invalidate(seg: Segment, byPage?: ReadonlySet<Node>): void {
     if (seg.state === 'dead') return;
-    if (seg.applied) revert(seg.applied);
+    if (seg.applied) revert(seg.applied, byPage);
     seg.applied = undefined;
     if (seg.state === 'done' && this.counted.has(seg)) this.stats.done--;
     if (this.counted.has(seg)) this.stats.total--;
@@ -297,6 +307,8 @@ class Controller implements SchedulerHost {
         return false;
       }
       seg.applied = a;
+      // So that a change right next to them is recognized as a change to this segment.
+      for (const t of a.inserted) this.byText.set(t, seg);
     }
     seg.state = 'done';
     this.stats.done++;
@@ -324,14 +336,17 @@ class Controller implements SchedulerHost {
   // ---- page mutations ----
 
   private onMutations(records: MutationRecord[]): void {
+    const ownMoves = takeOwnMoves();
     if (!this.active) return;
+    const byPage = (n: Node) => !ourNodes.has(n) && !ownMoves.has(n);
+    const placed = new Set(records.flatMap((r) => Array.from(r.addedNodes).filter(byPage)));
     for (const r of records) {
       if (r.type === 'characterData') {
         const t = r.target as Text;
         if (lastWrite.get(t) === t.data) continue; // our own write
         const seg = this.byText.get(t);
         if (seg) {
-          this.invalidate(seg);
+          this.invalidate(seg, placed);
           this.rescanWhenSettled(seg.host);
         } else {
           const h = nearestHost(t);
@@ -340,8 +355,8 @@ class Controller implements SchedulerHost {
         continue;
       }
       if (r.type !== 'childList') continue;
-      const added = Array.from(r.addedNodes).filter((n) => !ourNodes.has(n));
-      const removed = Array.from(r.removedNodes).filter((n) => !ourNodes.has(n));
+      const added = Array.from(r.addedNodes).filter(byPage);
+      const removed = Array.from(r.removedNodes).filter(byPage);
       if (!added.length && !removed.length) continue;
 
       // Fast path: new block-level content (infinite scroll, chat messages…) — just scan it.
@@ -372,7 +387,7 @@ class Controller implements SchedulerHost {
         consider(r.nextSibling);
       }
       removed.forEach(consider);
-      for (const s of affected) this.invalidate(s);
+      for (const s of affected) this.invalidate(s, placed);
       this.rescanWhenSettled(host);
       for (const n of added) if (n.nodeType === Node.ELEMENT_NODE && isBlockish(n)) this.queueRescan(n as Element);
     }
