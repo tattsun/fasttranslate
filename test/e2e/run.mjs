@@ -40,7 +40,8 @@ async function step(name, fn) {
 const text = (page, sel) => page.locator(sel).evaluate((e) => e.textContent);
 const html = (page, sel) => page.locator(sel).evaluate((e) => e.innerHTML);
 const pageRequests = () => stats.anthropic.filter((r) => String(r.body.system).includes('JSON Lines'));
-const sentTexts = () => pageRequests().flatMap((r) => r.body.messages[0].content.split('\n').map((l) => JSON.parse(l).t));
+const sentLines = () => pageRequests().flatMap((r) => r.body.messages[0].content.split('\n').map((l) => JSON.parse(l)));
+const sentTexts = () => sentLines().map((l) => l.t);
 
 try {
   const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
@@ -157,6 +158,23 @@ try {
     await page.waitForFunction(() => document.getElementById('dup2').textContent === 'JA(Reply)');
     assert.equal(await text(page, '#dup1'), 'JA(Reply)');
     assert.equal(sentTexts().filter((t) => t === 'Reply').length, 1);
+  });
+
+  await step('titles are sent as such, and share a translation with list items but not with running text', async () => {
+    await page.waitForFunction(() => ['khead', 'kitem', 'ktext'].every((id) => document.getElementById(id).textContent === 'JA(Fetching data)'), null, { timeout: 5000 });
+    const kinds = sentLines().filter((l) => l.t === 'Fetching data').map((l) => l.k);
+    assert.equal(kinds.length, 2);
+    assert.deepEqual(kinds.filter(Boolean).map((k) => ['heading', 'phrase'].includes(k)), [true]);
+    for (const r of pageRequests()) assert.equal(r.body.system.includes('"k", when present'), r.body.messages[0].content.includes('"k":'));
+  });
+
+  await step('requests hold the texts and a fixed label at most: no page title, no URL', async () => {
+    for (const l of sentLines()) {
+      assert.deepEqual(Object.keys(l).filter((k) => !['i', 'k', 't'].includes(k)), []);
+      assert.ok([undefined, 'heading', 'table header', 'term', 'caption', 'phrase'].includes(l.k), l.k);
+    }
+    const all = stats.anthropic.map((r) => JSON.stringify(r.body)).join('\n');
+    for (const s of [await page.evaluate(() => document.title), new URL(ORIGIN).host, 'page.html', 'example.com']) assert.ok(!all.includes(s), `sent: ${s}`);
   });
 
   await step('broken markup in a response is re-requested once (bypassing the cache)', async () => {

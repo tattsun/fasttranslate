@@ -1,4 +1,4 @@
-import { type ErrorCode, type TabMessage, type TabStatus } from '../shared/messages';
+import { textKey, type ErrorCode, type TabMessage, type TabStatus } from '../shared/messages';
 import { registerFor } from '../shared/registers';
 import { getSettings, hostMatches, onSettingsChanged, type Settings } from '../shared/settings';
 import { applyBilingual, applyReplace, lastWrite, ourNodes, revert } from './apply';
@@ -44,7 +44,7 @@ class Controller implements SchedulerHost {
   private byBlock = new WeakMap<Element, Set<Segment>>();
   private visible = new WeakSet<Element>();
   private counted = new WeakSet<Segment>();
-  /** source -> translation for this page (validated results only). */
+  /** textKey -> translation for this page (validated results only). */
   private memo = new Map<string, string>();
   private memoKey = '';
   private io: IntersectionObserver | null = null;
@@ -242,7 +242,7 @@ class Controller implements SchedulerHost {
 
   private enqueue(seg: Segment): void {
     if (seg.state !== 'idle' || this.error) return;
-    const memo = this.memo.get(seg.source);
+    const memo = this.memo.get(textKey({ text: seg.source, kind: seg.kind }));
     if (memo !== undefined) {
       seg.state = 'sent';
       this.count(seg);
@@ -284,13 +284,13 @@ class Controller implements SchedulerHost {
 
   // ---- results ----
 
-  onTranslated(segs: Segment[], src: string, text: string): void {
+  onTranslated(segs: Segment[], key: string, text: string): void {
     let valid = true;
     for (const seg of segs) {
       if (seg.state !== 'sent') continue;
       if (!this.applyTo(seg, text)) valid = false;
     }
-    if (valid) this.memo.set(src, text);
+    if (valid) this.memo.set(key, text);
     this.updatePill();
   }
 

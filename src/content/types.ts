@@ -1,3 +1,4 @@
+import type { TextKind } from '../shared/messages';
 import type { Move } from './siblings';
 
 /**
@@ -58,6 +59,8 @@ export interface Segment {
   texts: Text[];
   /** Serialized source sent to the model. */
   source: string;
+  /** Heading, table cell…: sent along with the source. */
+  kind: TextKind | undefined;
   /** Plain text (no markup), for language detection and bilingual display. */
   plain: string;
   state: SegState;

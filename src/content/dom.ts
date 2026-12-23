@@ -1,4 +1,5 @@
 /** DOM classification shared by the segmenter and the mutation handling. */
+import type { TextKind } from '../shared/messages';
 
 export const enum Kind {
   /** Invisible / non-text: not part of the text flow at all. */
@@ -62,6 +63,28 @@ export function isEmphasis(el: Element): boolean {
 /** True for line breaks, images and icons: items a sentence reads the same without. */
 export function isDecoration(el: Element): boolean {
   return DECORATION.has(el.localName) || (INLINE.has(el.localName) && !/\S/.test(el.textContent ?? ''));
+}
+
+const HEADINGS = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
+const TITLES: Readonly<Record<string, TextKind>> = {
+  summary: 'heading',
+  legend: 'heading',
+  th: 'table header',
+  dt: 'term',
+  caption: 'caption',
+  figcaption: 'caption',
+  td: 'phrase',
+  li: 'phrase',
+  dd: 'phrase',
+};
+/** The end of a sentence anywhere in a text, or a colon that leads on to what follows it. */
+const SENTENCE_RE = /[。！？]|[.!?]["'”’)\]]*(?:\s|$)|[:;：；]\s*$/;
+
+/** What `text`, directly inside `block`, is on the page; undefined for running text. */
+export function textKindOf(block: Element, text: string): TextKind | undefined {
+  if (block.closest(HEADINGS)) return 'heading';
+  // A cell, list item or caption can just as well hold whole sentences.
+  return SENTENCE_RE.test(text) ? undefined : TITLES[block.localName];
 }
 
 /** True when an inline element contains block-level content (e.g. <a><div>…</div></a>). */

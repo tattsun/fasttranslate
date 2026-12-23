@@ -8,7 +8,7 @@
  * - identical strings on a page are requested once;
  * - every segment is applied the moment its line arrives in the stream.
  */
-import { FATAL_ERRORS, PORT_TRANSLATE, type ErrorCode, type PortRequest, type PortResponse } from '../shared/messages';
+import { FATAL_ERRORS, PORT_TRANSLATE, textKey, type ErrorCode, type PortRequest, type PortResponse, type SourceText } from '../shared/messages';
 import type { Segment } from './types';
 
 const MIN_BATCH = 250;
@@ -17,14 +17,17 @@ const MAX_SEGS = 48;
 const MAX_TRANSIENT_RETRIES = 2;
 
 interface Group {
-  src: string;
+  /** Identifies the text (textKey). */
+  key: string;
+  src: SourceText;
   segs: Segment[];
   done: boolean;
 }
 
 export interface SchedulerHost {
   concurrency(): number;
-  onTranslated(segs: Segment[], src: string, text: string): void;
+  /** @param key identifies the source text (textKey) */
+  onTranslated(segs: Segment[], key: string, text: string): void;
   onFailed(segs: Segment[]): void;
   onError(code: ErrorCode, message: string): void;
   onIdle(): void;
@@ -98,8 +101,9 @@ export class Scheduler {
         this.queue.splice(i, 1);
         continue;
       }
-      const src = seg.source;
-      const already = !seg.fresh && (this.flying.get(src) ?? index.get(src));
+      const src: SourceText = { text: seg.source, kind: seg.kind };
+      const key = textKey(src);
+      const already = !seg.fresh && (this.flying.get(key) ?? index.get(key));
       if (already) {
         // Same text is already on its way: piggyback.
         already.segs.push(seg);
@@ -111,12 +115,12 @@ export class Scheduler {
         i++; // cache-bypassing retries travel in their own batches
         continue;
       }
-      if (groups.length && chars + src.length > budget) break;
+      if (groups.length && chars + src.text.length > budget) break;
       fresh = seg.fresh;
-      const g: Group = { src, segs: [seg], done: false };
+      const g: Group = { key, src, segs: [seg], done: false };
       groups.push(g);
-      index.set(src, g);
-      chars += src.length;
+      index.set(key, g);
+      chars += src.text.length;
       seg.state = 'sent';
       seg.fresh = false;
       this.queue.splice(i, 1);
@@ -127,7 +131,7 @@ export class Scheduler {
   private send(groups: Group[], fresh: boolean): void {
     const id = this.nextId++;
     this.inflight.set(id, groups);
-    for (const g of groups) this.flying.set(g.src, g);
+    for (const g of groups) this.flying.set(g.key, g);
     const msg: PortRequest = {
       t: 'batch',
       id,
@@ -167,7 +171,7 @@ export class Scheduler {
   private finish(id: number): Group[] | undefined {
     const groups = this.inflight.get(id);
     this.inflight.delete(id);
-    if (groups) for (const g of groups) if (this.flying.get(g.src) === g) this.flying.delete(g.src);
+    if (groups) for (const g of groups) if (this.flying.get(g.key) === g) this.flying.delete(g.key);
     return groups;
   }
 
@@ -182,8 +186,8 @@ export class Scheduler {
       const g = groups[m.i];
       if (!g || g.done) return;
       g.done = true;
-      if (this.flying.get(g.src) === g) this.flying.delete(g.src);
-      this.host.onTranslated(g.segs, g.src, m.text);
+      if (this.flying.get(g.key) === g) this.flying.delete(g.key);
+      this.host.onTranslated(g.segs, g.key, m.text);
       return;
     }
     this.finish(m.id);

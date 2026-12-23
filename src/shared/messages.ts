@@ -17,8 +17,27 @@ export type ErrorCode =
 export const FATAL_ERRORS: ReadonlySet<ErrorCode> = new Set(['no_key', 'auth', 'bad_request', 'refusal']);
 
 // ---- Content script <-> service worker (long-lived port) ----
+
+/** What a text is on the page when it is not running text. Its translation is a title or a phrase then, not a sentence. */
+export const TEXT_KINDS = ['heading', 'table header', 'term', 'caption', 'phrase'] as const;
+export type TextKind = (typeof TEXT_KINDS)[number];
+
+export interface SourceText {
+  /** HTML-escaped text with <gN>/<xN/> markers. */
+  text: string;
+  kind?: TextKind;
+}
+
+/**
+ * Texts with the same key share one translation. The kinds are not told apart, so that a table of
+ * contents reads like the headings it lists; running text with the same words is translated on its own.
+ */
+export function textKey({ text, kind }: SourceText): string {
+  return kind ? `${text}\u0001title` : text;
+}
+
 export type PortRequest =
-  | { t: 'batch'; id: number; segs: string[]; fresh?: boolean }
+  | { t: 'batch'; id: number; segs: SourceText[]; fresh?: boolean }
   | { t: 'cancel'; id: number };
 
 export type PortResponse =

@@ -53,6 +53,45 @@ describe('segmenter', () => {
     expect(segs.map((s) => s.source)).toEqual(['if a &lt; b &amp;&amp; c']);
   });
 
+  it('tells headings, table headers, terms, captions and phrases from running text', () => {
+    const kinds = (html: string) => segmentsOf(html).map((s) => [s.source, s.kind]);
+    expect(
+      kinds(`
+        <h2><a href="#x">Fetching data</a></h2>
+        <h3><div>Is it slow? Measure it.</div></h3>
+        <div role="heading">Overview</div>
+        <p>Fetching data</p>
+        <dl><dt>Saturation</dt><dd>How full the service is</dd></dl>
+        <details><summary>Show details</summary>Hidden text</details>
+        <figure><figcaption>Messages per second</figcaption></figure>`),
+    ).toEqual([
+      ['Fetching data', 'heading'],
+      ['Is it slow? Measure it.', 'heading'],
+      ['Overview', 'heading'],
+      ['Fetching data', undefined],
+      ['Saturation', 'term'],
+      ['How full the service is', 'phrase'],
+      ['Show details', 'heading'],
+      ['Hidden text', undefined],
+      ['Messages per second', 'caption'],
+    ]);
+    expect(kinds('<table><caption>Units</caption><tr><th>Field</th></tr><tr><td>The day of the year</td></tr></table>')).toEqual([
+      ['Units', 'caption'],
+      ['Field', 'table header'],
+      ['The day of the year', 'phrase'],
+    ]);
+  });
+
+  it('leaves cells, items and captions that hold sentences to be translated as sentences', () => {
+    const kind = (item: string) => segmentsOf(`<ul><li>${item}</li></ul>`)[0]!.kind;
+    for (const s of ['Every page should be actionable.', 'Is it slow?', 'It is “done.”', 'First one. Then another', 'For example:', '保存します。', '完了しましたか？次へ']) {
+      expect(kind(s), s).toBeUndefined();
+    }
+    for (const s of ['Node.js 24 and later', 'Run <code>npm install</code>', 'version 1.2.3']) expect(kind(s), s).toBe('phrase');
+    expect(segmentsOf('<ul><li><p>A paragraph in a list item</p></li></ul>')[0]!.kind).toBeUndefined();
+    expect(segmentsOf('<figure><figcaption>Figure 1. How it works.</figcaption></figure>')[0]!.kind).toBeUndefined();
+  });
+
   it('treats inline elements that contain blocks as containers', () => {
     const segs = segmentsOf(`<a href="/x"><div>Card title</div><div>Card body text</div></a>`);
     expect(segs.map((s) => s.source)).toEqual(['Card title', 'Card body text']);
