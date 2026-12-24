@@ -1,6 +1,7 @@
 import {
   PORT_SELECTION,
   PORT_TRANSLATE,
+  TEXT_KINDS,
   type PortRequest,
   type PortResponse,
   type RuntimeRequest,
@@ -250,8 +251,9 @@ function validBatch(m: PortRequest): m is Extract<PortRequest, { t: 'batch' }> {
   if (!m.segs.length || m.segs.length > MAX_SEGS) return false;
   let total = 0;
   for (const s of m.segs) {
-    if (typeof s !== 'string' || s.length > MAX_SEG_CHARS) return false;
-    total += s.length;
+    if (typeof s?.text !== 'string' || s.text.length > MAX_SEG_CHARS) return false;
+    if (s.kind !== undefined && !TEXT_KINDS.includes(s.kind)) return false;
+    total += s.text.length;
   }
   return total <= MAX_BATCH_CHARS;
 }

@@ -1,4 +1,4 @@
-import { hasBlockDescendant, isDecoration, Kind, kindOf, LETTER_RE } from './dom';
+import { hasBlockDescendant, isDecoration, Kind, kindOf, LETTER_RE, textKindOf } from './dom';
 import type { PContainer, PElem, Segment } from './types';
 
 const MAX_SOURCE = 12_000;
@@ -131,6 +131,7 @@ export function buildSegment(host: ParentNode, run: Node[]): Segment | null {
     elems,
     texts,
     source,
+    kind: textKindOf(block, plain),
     plain,
     state: 'idle',
     retried: false,

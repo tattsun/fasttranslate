@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { JsonObjectStream } from '../../src/background/jsonl';
 import { ThinkFilter } from '../../src/background/providers/compat';
-import { maxTokensFor, pageUserMessage } from '../../src/background/prompt';
+import { maxTokensFor, pagePrompt, pageUserMessage } from '../../src/background/prompt';
 import { scriptVerdict } from '../../src/content/lang';
+import { textKey } from '../../src/shared/messages';
 import { hostMatches, normalizeSettings } from '../../src/shared/settings';
 
 function collect(chunks: string[]): Array<[number, string]> {
@@ -57,11 +58,24 @@ describe('ThinkFilter', () => {
 
 describe('prompt helpers', () => {
   it('serializes segments as JSON lines that survive any content', () => {
-    const msg = pageUserMessage(['line\nbreak', 'quote " and \\']);
+    const msg = pageUserMessage([{ text: 'line\nbreak' }, { text: 'quote " and \\' }]);
     expect(msg.split('\n').map((l) => JSON.parse(l))).toEqual([
       { i: 0, t: 'line\nbreak' },
       { i: 1, t: 'quote " and \\' },
     ]);
+  });
+  it('says what a line is on the page, and explains that only when a line needs it', () => {
+    expect(pageUserMessage([{ text: 'Fetching data', kind: 'heading' }, { text: 'Data is fetched.' }])).toBe(
+      '{"i":0,"k":"heading","t":"Fetching data"}\n{"i":1,"t":"Data is fetched."}',
+    );
+    expect(pagePrompt('Japanese', '', '', true)).toContain('the way titles are written in Japanese');
+    expect(pagePrompt('Japanese')).not.toContain('"k"');
+    expect(pagePrompt('Japanese', '', '', true).replace(/ "k", when present.*/, '')).toBe(pagePrompt('Japanese'));
+  });
+  it('shares a translation between titles and phrases, but not with running text', () => {
+    const text = 'Fetching data';
+    expect(textKey({ text, kind: 'heading' })).toBe(textKey({ text, kind: 'phrase' }));
+    expect(textKey({ text, kind: 'heading' })).not.toBe(textKey({ text }));
   });
   it('bounds max_tokens', () => {
     expect(maxTokensFor(['hi'])).toBeGreaterThanOrEqual(512);

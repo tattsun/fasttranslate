@@ -18,10 +18,11 @@ import {
   type PortResponse,
   type SelectionRequest,
   type SelectionResponse,
+  type SourceText,
 } from '../shared/messages';
 import { getSettings, type Settings } from '../shared/settings';
 import { applyReplace, revert, textOf, type ReplaceTarget } from './apply';
-import { hasBlockDescendant, Kind, kindOf, LETTER_RE } from './dom';
+import { hasBlockDescendant, Kind, kindOf, LETTER_RE, textKindOf } from './dom';
 import { addElem, numberElems, preservesNewlines, serialize, unwrap } from './segmenter';
 import type { Applied, Clip, PContainer } from './types';
 import * as ui from './ui';
@@ -76,6 +77,7 @@ export interface SelectionRun extends ReplaceTarget {
   snapshot: Map<Text, string>;
   /** Serialized like a page segment: HTML-escaped text with <gN>/<xN/> markers. */
   source: string;
+  kind: SourceText['kind'];
 }
 
 /** True when `node` lies entirely inside `range`. */
@@ -178,7 +180,7 @@ function buildRun(host: Element, run: Node[], range: Range): SelectionRun | null
   let source = serialize(root, pre, view);
   if (!pre) source = source.replace(/ {2,}/g, ' ');
   source = source.trim();
-  return { root, elems, texts, clips, nested, snapshot: new Map(texts.map((t) => [t, t.data])), source };
+  return { root, elems, texts, clips, nested, snapshot: new Map(texts.map((t) => [t, t.data])), source, kind: textKindOf(host, texts.map(view).join('').trim()) };
 }
 
 /** False once the page has changed any of the run's text or the order of its elements since the selection was read. */
@@ -426,7 +428,7 @@ function pageJob(runs: SelectionRun[], sel: Selection): Job {
         for (const batch of batchesOf(list, budget)) {
           const id = nextId++;
           batches.set(id, batch);
-          p.postMessage({ t: 'batch', id, segs: batch.map((r) => r.source), fresh } satisfies PortRequest);
+          p.postMessage({ t: 'batch', id, segs: batch.map((r) => ({ text: r.source, kind: r.kind })), fresh } satisfies PortRequest);
         }
       };
       const settle = (run: SelectionRun, a: Applied | null) => {

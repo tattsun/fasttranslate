@@ -27,6 +27,15 @@ describe('selectionRuns', () => {
     expect(runs.map((x) => x.source)).toEqual(['Read <g0>the <g1>docs</g1></g0> before you run <x2/>.']);
   });
 
+  it('says that a selected heading is one, as page translation does', () => {
+    document.body.innerHTML = '<h2 id="h">Fetching data</h2><p id="p">Some text</p>';
+    const runs = selectionRuns(rangeOf($('h'), 0, $('p'), 'Some'.length));
+    expect(runs.map((x) => [x.source, x.kind])).toEqual([
+      ['Fetching data', 'heading'],
+      ['Some', undefined],
+    ]);
+  });
+
   it('replaces just the selection, keeping the link element, and reverts exactly', () => {
     document.body.innerHTML = '<p id="p">First sentence. Read <a id="a" href="/d">the docs</a> now. Last one.</p>';
     const p = $('p');

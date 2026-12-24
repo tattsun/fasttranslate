@@ -1,4 +1,5 @@
 import { findLanguage } from '../shared/languages';
+import type { SourceText } from '../shared/messages';
 import { NO_REGISTER, registerFor } from '../shared/registers';
 import type { Settings } from '../shared/settings';
 import * as cache from './cache';
@@ -87,7 +88,7 @@ async function endpoint(settings: Settings): Promise<{ apiKey: string; model: st
  * soon as each one is complete (cache hits immediately, the rest while the
  * response streams). Resolves with the indices that got no translation.
  */
-export async function translateBatch(segs: string[], ctx: BatchContext): Promise<number[]> {
+export async function translateBatch(segs: readonly SourceText[], ctx: BatchContext): Promise<number[]> {
   const { settings } = ctx;
   const provider = settings.provider;
   const lang = findLanguage(settings.targetLang);
@@ -100,11 +101,13 @@ export async function translateBatch(segs: string[], ctx: BatchContext): Promise
   const done = new Array<boolean>(segs.length).fill(false);
   const keys = settings.cacheEnabled
     ? await Promise.all(
-        segs.map((s) => {
+        segs.map(({ text, kind }) => {
           // Only the preferences that can affect this segment are part of its key, so editing
           // the glossary re-translates just the text that contains the edited terms.
-          const variant = preferencesKey(preferencesFor(prefs, [s]));
-          return cache.cacheKey(cacheScope, model, lang.code, PROMPT_VERSION, s, ...registerPart, ...(variant ? [variant] : []));
+          const variant = preferencesKey(preferencesFor(prefs, [text]));
+          // Titles and phrases have entries of their own (see textKey); running text keeps the keys it had.
+          const form = kind ? ['title'] : [];
+          return cache.cacheKey(cacheScope, model, lang.code, PROMPT_VERSION, text, ...form, ...registerPart, ...(variant ? [variant] : []));
         }),
       )
     : null;
@@ -126,9 +129,10 @@ export async function translateBatch(segs: string[], ctx: BatchContext): Promise
   const release = await semaphore.acquire(ctx.signal);
   try {
     const sub = todo.map((i) => segs[i]!);
+    const texts = sub.map((s) => s.text);
     const parser = new JsonObjectStream((k, text) => {
       const idx = todo[k];
-      if (idx === undefined || done[idx] || !plausible(segs[idx]!, text)) return;
+      if (idx === undefined || done[idx] || !plausible(segs[idx]!.text, text)) return;
       done[idx] = true;
       ctx.onResult(idx, text);
       if (keys) cache.put(keys[idx]!, text, ctx.persist);
@@ -137,9 +141,14 @@ export async function translateBatch(segs: string[], ctx: BatchContext): Promise
       model,
       apiKey,
       baseURL,
-      system: pagePrompt(lang.name, preferencesBlock(preferencesFor(prefs, sub), lang.name), registerRule(lang.code, register)),
+      system: pagePrompt(
+        lang.name,
+        preferencesBlock(preferencesFor(prefs, texts), lang.name),
+        registerRule(lang.code, register),
+        sub.some((s) => s.kind),
+      ),
       user: pageUserMessage(sub),
-      maxTokens: maxTokensFor(sub),
+      maxTokens: maxTokensFor(texts),
       signal: ctx.signal,
       onText: (d) => parser.push(d),
     });
@@ -183,7 +192,7 @@ export async function translateSelection(
 export async function testProvider(settings: Settings): Promise<{ sample: string; ms: number }> {
   const started = performance.now();
   let sample = '';
-  const missing = await translateBatch(['Hello, world! <g0>Fast</g0> translation is ready.'], {
+  const missing = await translateBatch([{ text: 'Hello, world! <g0>Fast</g0> translation is ready.' }], {
     settings: { ...settings, cacheEnabled: false },
     signal: AbortSignal.timeout(settings.provider === 'custom' ? 120_000 : 30_000),
     persist: false,
